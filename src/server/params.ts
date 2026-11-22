@@ -23,6 +23,7 @@ export function parseSearchParams(sp: URLSearchParams): SearchParams {
     instant: sp.get("instant") === "1",
     discount: sp.get("discount") === "1",
     fair: sp.get("fair") === "1",
+    ids: csv(sp.get("ids"))?.map(Number).filter((n) => Number.isInteger(n) && n > 0),
     brand: sp.get("brand") || undefined,
     tag: sp.get("tag") || undefined,
     sort: (["recommended", "price_asc", "price_desc", "rating", "popular"] as const).find((s) => s === sort),
