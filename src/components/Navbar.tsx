@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Home as HomeIcon, Menu, Search, X, ChevronDown, Globe } from "lucide-react";
 import { useApp } from "./Providers";
 import SearchBar from "./SearchBar";
+import Modal from "./Modal";
 import { formatDate, diffNights } from "@/lib/dates";
 import { href } from "@/lib/util";
 
@@ -64,7 +65,7 @@ export default function Navbar({ cities }: { cities: CityName[] }) {
                 <span className="hidden truncate text-ink-soft sm:block">{dates}</span>
                 <span className="hidden h-5 w-px bg-line md:block" />
                 <span className="hidden truncate text-ink-soft md:block">{guests}</span>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary"><Search size={15} /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary"><Search size={15} /></span>
               </button>
             ) : (
               <nav className="hidden items-center gap-1 lg:flex" aria-label="main">
@@ -102,7 +103,7 @@ export default function Navbar({ cities }: { cities: CityName[] }) {
                 )}
               </div>
             )}
-            <button className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-alt lg:hidden" onClick={() => setMobileNav(!mobileNav)} aria-label="menu" aria-expanded={mobileNav}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
+            <button className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-alt lg:hidden" onClick={() => setMobileNav(!mobileNav)} aria-label="menu" aria-expanded={mobileNav}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
           </div>
         </div>
 
@@ -116,14 +117,12 @@ export default function Navbar({ cities }: { cities: CityName[] }) {
       </header>
 
       {searchOpen && (
-        <div className="fixed inset-0 z-[90] bg-black/40 p-4 pt-24" onMouseDown={(e) => e.target === e.currentTarget && setSearchOpen(false)}>
-          <div className="mx-auto max-w-[1000px]">
-            <SearchBar
-              onSubmitted={() => setSearchOpen(false)}
-              initial={{ city: cityParam ?? undefined, q: sp.get("q") ?? undefined, destLabel: cityRow ? (locale === "fa" ? cityRow.name_fa : cityRow.name_en) : undefined, checkIn: ci ?? undefined, checkOut: co ?? undefined, guests: sp.get("guests") ? Number(sp.get("guests")) : undefined }}
-            />
-          </div>
-        </div>
+        <Modal onClose={() => setSearchOpen(false)} label={t.search.button} placement="top" className="mx-auto max-w-[1000px] px-4">
+          <SearchBar
+            onSubmitted={() => setSearchOpen(false)}
+            initial={{ city: cityParam ?? undefined, q: sp.get("q") ?? undefined, destLabel: cityRow ? (locale === "fa" ? cityRow.name_fa : cityRow.name_en) : undefined, checkIn: ci ?? undefined, checkOut: co ?? undefined, guests: sp.get("guests") ? Number(sp.get("guests")) : undefined }}
+          />
+        </Modal>
       )}
     </>
   );

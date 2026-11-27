@@ -9,6 +9,7 @@ import StayBooking from "@/components/StayBooking";
 import { HostChat, StayActions } from "@/components/StayExtras";
 import { AMENITY_ICON } from "@/components/Icons";
 import Rail from "@/components/Rail";
+import { RecentTracker } from "@/components/Recent";
 import ListingCard from "@/components/ListingCard";
 import { GALLERY_SCENES, href, imgUrl } from "@/lib/util";
 import { formatDate } from "@/lib/dates";
@@ -50,6 +51,7 @@ export default async function StayPage({ params, searchParams }: { params: { loc
 
   return (
     <div className="mx-auto max-w-[1280px] px-3 pb-28 pt-24 sm:px-6 sm:pt-28 lg:pb-6">
+      {l.status === "approved" && <RecentTracker id={l.id} />}
       {l.status !== "approved" && <div className="mb-4 rounded-lg2 bg-primary-soft px-5 py-3 text-sm">{t.stay.pending}</div>}
 
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">

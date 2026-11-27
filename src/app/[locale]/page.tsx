@@ -11,6 +11,7 @@ import { BrandCard, CityCard, CityChip } from "@/components/Cards";
 import { CATEGORY_ICON } from "@/components/Icons";
 import DiamondFrame from "@/components/DiamondFrame";
 import { Newsletter, SeoText } from "@/components/HomeClient";
+import { RecentRail } from "@/components/Recent";
 import { href, imgUrl } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
@@ -94,6 +95,8 @@ export default function Home({ params }: { params: { locale: string } }) {
             })}
           </div>
         </section>
+
+        <RecentRail />
 
         {/* COLLECTIONS (admin-managed in DB; same order as jabama.com) */}
         {sections.slice(0, 4).map((s) => <Section key={s.slug} s={s} locale={locale} seeAll={t.sections.seeAll} />)}

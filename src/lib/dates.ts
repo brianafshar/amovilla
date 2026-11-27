@@ -43,3 +43,13 @@ export function formatDate(iso: string, locale: "fa" | "en", opts?: Intl.DateTim
   const tag = locale === "fa" ? "fa-IR-u-ca-persian" : "en-GB";
   return new Intl.DateTimeFormat(tag, { timeZone: "UTC", day: "numeric", month: "long", ...opts }).format(toDate(iso));
 }
+
+/** All-day iCalendar event (check-out date is exclusive, as in iCal). */
+export function buildIcs(o: { uid: string; title: string; start: string; end: string; description?: string }) {
+  const d = (iso: string) => iso.replace(/-/g, "");
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rentamovilla//EN", "BEGIN:VEVENT", `UID:${o.uid}@amovilla`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${d(o.start)}`, `DTEND;VALUE=DATE:${d(o.end)}`, `SUMMARY:${esc(o.title)}`, o.description ? `DESCRIPTION:${esc(o.description)}` : "", "END:VEVENT", "END:VCALENDAR"]
+    .filter(Boolean).join("\r\n");
+}

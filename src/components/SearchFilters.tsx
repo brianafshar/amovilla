@@ -5,6 +5,8 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useApp } from "./Providers";
 import { AMENITY_ICON } from "./Icons";
+import Modal from "./Modal";
+import MoneyInput from "./MoneyInput";
 import { fmtNum } from "@/i18n";
 
 const TYPES = ["villa", "cottage", "apartment", "suite", "ecotourism", "complex"] as const;
@@ -30,6 +32,7 @@ export default function SearchFilters({ fixedParams }: { fixedParams?: Record<st
   const { t, locale } = useApp();
   const router = useRouter(); const pathname = usePathname(); const sp = useSearchParams();
   const [open, setOpen] = useState(false);
+  const [moreAm, setMoreAm] = useState(false);
   const init = useMemo(() => ({
     minPrice: sp.get("minPrice") ?? "", maxPrice: sp.get("maxPrice") ?? "",
     type: (sp.get("type") ?? "").split(",").filter(Boolean), rooms: sp.get("rooms") ?? "",
@@ -76,9 +79,9 @@ export default function SearchFilters({ fixedParams }: { fixedParams?: Record<st
       <div>
         <h3 className="mb-3 text-[15px] font-semibold">{t.filters.price}</h3>
         <div className="flex items-center gap-2">
-          <input inputMode="numeric" dir="ltr" placeholder={t.filters.min} value={f.minPrice} onChange={(e) => setF({ ...f, minPrice: e.target.value.replace(/\D/g, "") })} className="input !px-4 text-center" aria-label={t.filters.min} />
+          <MoneyInput placeholder={t.filters.min} value={f.minPrice} onChange={(v) => setF({ ...f, minPrice: v })} className="input !px-4 text-center" aria-label={t.filters.min} />
           <span className="text-muted">–</span>
-          <input inputMode="numeric" dir="ltr" placeholder={t.filters.max} value={f.maxPrice} onChange={(e) => setF({ ...f, maxPrice: e.target.value.replace(/\D/g, "") })} className="input !px-4 text-center" aria-label={t.filters.max} />
+          <MoneyInput placeholder={t.filters.max} value={f.maxPrice} onChange={(v) => setF({ ...f, maxPrice: v })} className="input !px-4 text-center" aria-label={t.filters.max} />
         </div>
       </div>
       <div><h3 className="mb-2 text-[15px] font-semibold">{t.filters.type}</h3>{TYPES.map((k) => <div key={k}>{check(f.type.includes(k), t.types[k], () => toggle("type", k))}</div>)}</div>
@@ -93,7 +96,8 @@ export default function SearchFilters({ fixedParams }: { fixedParams?: Record<st
       </div>
       <div>
         <h3 className="mb-2 text-[15px] font-semibold">{t.filters.amenities}</h3>
-        {AMENITIES.map((a) => { const I = AMENITY_ICON[a]; return <div key={a}>{check(f.amenities.includes(a), <span className="flex items-center gap-2"><I size={16} className="text-muted" />{t.amenities[a]}</span>, () => toggle("amenities", a))}</div>; })}
+        {(moreAm ? AMENITIES : AMENITIES.slice(0, 6)).map((a) => { const I = AMENITY_ICON[a]; return <div key={a}>{check(f.amenities.includes(a), <span className="flex items-center gap-2"><I size={16} className="text-muted" />{t.amenities[a]}</span>, () => toggle("amenities", a))}</div>; })}
+        <button type="button" className="mt-1 text-sm underline underline-offset-4" aria-expanded={moreAm} onClick={() => setMoreAm(!moreAm)}>{moreAm ? t.ux.showLess : t.ux.showMore}</button>
       </div>
       <div>
         <h3 className="mb-2 text-[15px] font-semibold">{t.filters.bookingType}</h3>
@@ -118,13 +122,13 @@ export default function SearchFilters({ fixedParams }: { fixedParams?: Record<st
         </div>
       </aside>
       {open && (
-        <div className="fixed inset-0 z-[95] flex items-end bg-black/40 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div className="pop flex max-h-[90vh] w-full flex-col rounded-t-xl2 bg-surface">
-            <div className="flex items-center justify-between p-5"><h2 className="text-lg font-semibold">{t.filters.title}</h2><button onClick={() => setOpen(false)} aria-label={t.common.close} className="grid h-10 w-10 place-items-center rounded-full border border-line"><X size={18} /></button></div>
+        <Modal onClose={() => setOpen(false)} label={t.filters.title} placement="sheet" className="max-w-xl">
+          <div className="flex max-h-[90vh] w-full flex-col rounded-t-xl2 bg-surface sm:rounded-xl2">
+            <div className="flex items-center justify-between p-5"><h2 className="text-lg font-semibold">{t.filters.title}</h2><button onClick={() => setOpen(false)} aria-label={t.common.close} className="grid h-11 w-11 place-items-center rounded-full border border-line"><X size={18} /></button></div>
             <div className="overflow-y-auto px-5 pb-4">{panel}</div>
             <div className="border-t border-line p-4">{actions}</div>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

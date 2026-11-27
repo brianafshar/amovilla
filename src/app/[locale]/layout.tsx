@@ -28,9 +28,10 @@ export default function RootLayout({ children, params }: { children: ReactNode; 
   return (
     <html lang={locale} dir={t.dir}>
       <body className="min-h-screen">
+        <a href="#main" className="fixed start-3 top-3 z-[200] -translate-y-24 rounded-full bg-ink px-5 py-3 text-sm text-white focus:translate-y-0">{t.ux.skip}</a>
         <Providers locale={locale}>
           <Suspense fallback={null}><Navbar cities={cities} /></Suspense>
-          <main>{children}</main>
+          <main id="main" tabIndex={-1} className="outline-none">{children}</main>
           <Footer />
         </Providers>
       </body>

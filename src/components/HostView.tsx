@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useApp } from "./Providers";
 import { StatusBadge } from "./Booking";
 import DateRangePicker, { type Range } from "./DateRangePicker";
-import { AMENITY_ICON } from "./Icons";
-import { api, ApiError } from "@/lib/client";
+import AddListingWizard from "./AddListingWizard";
+import MoneyInput from "./MoneyInput";
+import { api, errorText } from "@/lib/client";
 import { addDays, diffNights, formatDate } from "@/lib/dates";
 import { href, imgUrl } from "@/lib/util";
 import { fmtMoney, fmtNum } from "@/i18n";
@@ -20,7 +21,7 @@ const AMEN = ["wifi", "parking", "ac", "heating", "pool", "jacuzzi", "hotspring"
 
 /* ───── calendar ───── */
 function HostCalendar({ listing }: { listing: L }) {
-  const { t, locale } = useApp();
+  const { t, locale, toast } = useApp();
   const [days, setDays] = useState<Record<string, { blocked: boolean; price: number | null; booked: boolean }>>({});
   const [range, setRange] = useState<Range>({ start: null, end: null });
   const [price, setPrice] = useState("");
@@ -38,19 +39,19 @@ function HostCalendar({ listing }: { listing: L }) {
     setMsg("");
     try {
       await api(`/api/host/listings/${listing.id}/calendar`, { method: "PUT", json: { dates, action, price: action === "price" ? Number(price) : undefined } });
-      setMsg(t.host.saved); setRange({ start: null, end: null }); await load();
-    } catch (e) { setMsg(e instanceof ApiError ? e.message : t.common.error); }
+      toast(t.host.saved); setRange({ start: null, end: null }); await load();
+    } catch (e) { toast(errorText(e, t), "error"); }
   }
   const entries = Object.entries(days).sort(([a], [b]) => (a < b ? -1 : 1)).filter(([, d]) => d.blocked || d.booked || d.price);
   return (
     <div className="card-xl p-6 md:p-8">
       <h3 className="text-lg font-semibold">{t.host.calendar}: {locale === "fa" ? listing.title_fa : listing.title_en}</h3>
       <p className="mb-5 mt-1 text-sm text-muted">{t.host.calendarHint}</p>
-      <DateRangePicker value={range} onChange={setRange} locale={locale} labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today }} hint={dates.length ? t.host.selectedDays(dates.length) : ""} />
+      <DateRangePicker value={range} onChange={setRange} locale={locale} labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today, unavailable: t.calendar.unavailable }} hint={dates.length ? t.host.selectedDays(dates.length) : ""} />
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button className="btn-dark !py-2.5" disabled={!dates.length} onClick={() => act("block")}>{t.host.blockDays}</button>
         <button className="btn-outline !py-2.5" disabled={!dates.length} onClick={() => act("open")}>{t.host.openDays}</button>
-        <input inputMode="numeric" dir="ltr" className="input !w-40" placeholder={t.units.toman} value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} aria-label={t.host.setPrice} />
+        <MoneyInput className="input !w-44" placeholder={t.units.toman} value={price} onChange={setPrice} aria-label={t.host.setPrice} />
         <button className="btn-primary !py-2.5" disabled={!dates.length || !price} onClick={() => act("price")}>{t.host.setPrice}</button>
         <button className="btn-outline !py-2.5" disabled={!dates.length} onClick={() => act("clear_price")}>{t.host.clearPrice}</button>
         {msg && <span className="text-sm" role="status">{msg}</span>}
@@ -61,48 +62,6 @@ function HostCalendar({ listing }: { listing: L }) {
         </div>
       )}
     </div>
-  );
-}
-
-/* ───── add listing ───── */
-function AddListing({ cities, done }: { cities: City[]; done: () => void }) {
-  const { t, locale } = useApp();
-  const [f, setF] = useState({ type: "villa", title_fa: "", title_en: "", description_fa: "", description_en: "", city_slug: "", rooms: 2, area: 100, capacity_std: 4, capacity_max: 6, base_price: 3000000, weekend_price: 0, extra_person_fee: 300000, discount_percent: 0, instant_book: true, cancellation_policy: "moderate", amenities: [] as string[] });
-  const [err, setErr] = useState(""); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false);
-  const set = (k: string, v: unknown) => setF((s) => ({ ...s, [k]: v }));
-  const num = (k: keyof typeof f, label: string) => (
-    <label className="block text-xs text-muted">{label}<input type="number" min={0} className="input mt-1.5" value={Number(f[k])} onChange={(e) => set(k, Number(e.target.value))} /></label>
-  );
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); setBusy(true);
-    try { await api("/api/host/listings", { method: "POST", json: { ...f, weekend_price: f.weekend_price || null } }); setOk(true); done(); }
-    catch (er) { setErr(er instanceof ApiError ? er.message : t.common.error); } finally { setBusy(false); }
-  }
-  if (ok) return <div className="card-xl p-10 text-center"><p>{t.host.form.submitted}</p></div>;
-  return (
-    <form onSubmit={submit} className="card-xl space-y-6 p-6 md:p-8">
-      <h3 className="text-xl font-semibold">{t.host.addListing}</h3>
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="block text-xs text-muted">{t.host.form.type}<select className="input mt-1.5" value={f.type} onChange={(e) => set("type", e.target.value)}>{TYPES.map((x) => <option key={x} value={x}>{t.types[x]}</option>)}</select></label>
-        <label className="block text-xs text-muted">{t.host.form.city}<select required className="input mt-1.5" value={f.city_slug} onChange={(e) => set("city_slug", e.target.value)}><option value="" />{cities.map((c) => <option key={c.slug} value={c.slug}>{locale === "fa" ? c.name_fa : c.name_en}</option>)}</select></label>
-        <label className="block text-xs text-muted">{t.host.form.titleFa}<input required minLength={3} className="input mt-1.5" value={f.title_fa} onChange={(e) => set("title_fa", e.target.value)} /></label>
-        <label className="block text-xs text-muted">{t.host.form.titleEn}<input required minLength={3} dir="ltr" className="input mt-1.5" value={f.title_en} onChange={(e) => set("title_en", e.target.value)} /></label>
-        <label className="block text-xs text-muted">{t.host.form.descFa}<textarea rows={3} className="mt-1.5 w-full rounded-lg2 border border-line bg-surface-alt p-4 text-sm outline-none focus:border-ink" value={f.description_fa} onChange={(e) => set("description_fa", e.target.value)} /></label>
-        <label className="block text-xs text-muted">{t.host.form.descEn}<textarea rows={3} dir="ltr" className="mt-1.5 w-full rounded-lg2 border border-line bg-surface-alt p-4 text-sm outline-none focus:border-ink" value={f.description_en} onChange={(e) => set("description_en", e.target.value)} /></label>
-        {num("rooms", t.host.form.rooms)}{num("area", t.host.form.area)}{num("capacity_std", t.host.form.capStd)}{num("capacity_max", t.host.form.capMax)}
-        {num("base_price", t.host.form.basePrice)}{num("weekend_price", t.host.form.weekendPrice)}{num("extra_person_fee", t.host.form.extraFee)}{num("discount_percent", t.host.form.discount)}
-        <label className="block text-xs text-muted">{t.host.form.policy}<select className="input mt-1.5" value={f.cancellation_policy} onChange={(e) => set("cancellation_policy", e.target.value)}><option value="flexible">{t.host.form.policyFlex}</option><option value="moderate">{t.host.form.policyMod}</option><option value="strict">{t.host.form.policyStrict}</option></select></label>
-        <label className="flex items-center gap-3 pt-6 text-sm"><input type="checkbox" className="h-[18px] w-[18px] accent-ink" checked={f.instant_book} onChange={(e) => set("instant_book", e.target.checked)} />{t.host.form.instant}</label>
-      </div>
-      <div>
-        <div className="mb-3 text-sm font-medium">{t.host.form.amenities}</div>
-        <div className="flex flex-wrap gap-2">
-          {AMEN.map((a) => { const I = AMENITY_ICON[a]; const on = f.amenities.includes(a); return <button type="button" key={a} aria-pressed={on} onClick={() => set("amenities", on ? f.amenities.filter((x) => x !== a) : [...f.amenities, a])} className={`chip ${on ? "!border-ink !bg-ink !text-white" : ""}`}><I size={14} />{t.amenities[a]}</button>; })}
-        </div>
-      </div>
-      {err && <p className="text-sm text-danger" role="alert">{err}</p>}
-      <button className="btn-primary" disabled={busy}>{t.host.form.submit}</button>
-    </form>
   );
 }
 
@@ -193,7 +152,7 @@ export default function HostView() {
         </div>
       )}
       {tab === "inbox" && <Inbox />}
-      {tab === "add" && <AddListing cities={cities} done={() => { void load(); }} />}
+      {tab === "add" && <AddListingWizard cities={cities} done={() => { void load(); }} />}
     </div>
   );
 }

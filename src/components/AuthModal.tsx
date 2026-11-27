@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "./Providers";
-import { api, ApiError } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
+import Modal from "./Modal";
 
 export default function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { t } = useApp();
@@ -21,7 +22,7 @@ export default function AuthModal({ onClose, onDone }: { onClose: () => void; on
       const r = await api<{ mobile: string; devCode?: string }>("/api/auth/request-otp", { method: "POST", json: { mobile } });
       setMobile(r.mobile); setDevCode(r.devCode ?? null); setStep("code");
     } catch (e) {
-      setErr(e instanceof ApiError && e.code === "invalid_mobile" ? t.auth.invalidMobile : e instanceof ApiError && e.status === 429 ? e.message : t.common.error);
+      setErr(errorText(e, t));
     } finally { setBusy(false); }
   }
   async function verify() {
@@ -30,25 +31,25 @@ export default function AuthModal({ onClose, onDone }: { onClose: () => void; on
       await api("/api/auth/verify", { method: "POST", json: { mobile, code: code.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))), name: name || undefined } });
       onDone();
     } catch (e) {
-      setErr(e instanceof ApiError && e.code === "invalid_code" ? t.auth.invalidCode : t.common.error);
+      setErr(errorText(e, t));
     } finally { setBusy(false); }
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-label={t.auth.title}>
-      <div className="pop w-full max-w-md rounded-t-xl2 bg-surface p-8 sm:rounded-xl2">
+    <Modal onClose={onClose} label={t.auth.title} placement="sheet" className="max-w-md">
+      <div className="rounded-t-xl2 bg-surface p-8 sm:rounded-xl2">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-2xl font-semibold">{step === "mobile" ? t.auth.title : t.auth.codeTitle}</h2>
             <p className="mt-1 text-sm text-muted">{step === "mobile" ? t.auth.subtitle : t.auth.codeSubtitle(mobile)}</p>
           </div>
-          <button onClick={onClose} aria-label={t.auth.close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line hover:bg-surface-alt"><X size={18} /></button>
+          <button onClick={onClose} aria-label={t.auth.close} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line hover:bg-surface-alt"><X size={18} /></button>
         </div>
 
         {step === "mobile" ? (
           <div className="space-y-4">
             <label className="block text-xs text-muted">{t.auth.mobile}
-              <input className="input mt-1.5 text-start" dir="ltr" inputMode="tel" autoFocus value={mobile} placeholder={t.auth.mobilePlaceholder} onChange={(e) => setMobile(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
+              <input className="input mt-1.5 text-start" dir="ltr" inputMode="tel" autoComplete="tel" autoFocus value={mobile} placeholder={t.auth.mobilePlaceholder} onChange={(e) => setMobile(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
             </label>
             {err && <p className="text-sm text-danger" role="alert">{err}</p>}
             <button className="btn-primary w-full" disabled={busy || mobile.length < 10} onClick={send}>{t.auth.sendCode}</button>
@@ -57,7 +58,7 @@ export default function AuthModal({ onClose, onDone }: { onClose: () => void; on
           <div className="space-y-4">
             {devCode && <p className="rounded-md2 bg-primary-soft px-4 py-3 text-sm" dir="ltr">{t.auth.devCode(devCode)}</p>}
             <label className="block text-xs text-muted">{t.auth.code}
-              <input className="input mt-1.5 text-center tracking-[0.5em]" dir="ltr" inputMode="numeric" maxLength={5} autoFocus value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && code.length === 5 && verify()} />
+              <input className="input mt-1.5 text-center tracking-[0.5em]" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={5} autoFocus value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && code.length === 5 && verify()} />
             </label>
             <label className="block text-xs text-muted">{t.auth.name}
               <input className="input mt-1.5" value={name} onChange={(e) => setName(e.target.value)} />
@@ -71,6 +72,6 @@ export default function AuthModal({ onClose, onDone }: { onClose: () => void; on
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Minus, Plus, Zap } from "lucide-react";
 import { useApp } from "./Providers";
 import DateRangePicker, { type Range } from "./DateRangePicker";
-import { api, ApiError } from "@/lib/client";
+import { api, errorText } from "@/lib/client";
 import { formatDate } from "@/lib/dates";
 import { href } from "@/lib/util";
 import { fmtMoney, fmtNum } from "@/i18n";
@@ -67,7 +67,7 @@ export default function StayBooking({ l, initial }: { l: BookingListing; initial
       const r = await api<{ booking: { code: string } }>("/api/bookings", { method: "POST", json: { listingId: l.id, unitId, checkIn: range.start, checkOut: range.end, guests } });
       router.push(href(locale, `/checkout/${r.booking.code}`));
     } catch (e) {
-      setErr(e instanceof ApiError && e.code === "unavailable" ? t.booking.unavailable : t.common.error);
+      setErr(errorText(e, t));
     } finally { setBusy(false); }
   }
 
@@ -103,7 +103,7 @@ export default function StayBooking({ l, initial }: { l: BookingListing; initial
         {open && (
           <div className="pop absolute end-0 top-full z-30 mt-2 w-[min(380px,calc(100vw-2rem))] rounded-xl2 border border-line bg-surface p-5 shadow-float">
             <DateRangePicker value={range} locale={locale} months={1} unavailable={unavSet} minNights={l.min_nights}
-              labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today }}
+              labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today, unavailable: t.calendar.unavailable }}
               hint={l.min_nights > 1 ? t.calendar.minNights(l.min_nights) : range.start && !range.end ? t.calendar.selectCheckOut : t.calendar.selectCheckIn}
               onChange={(r) => { setRange(r); if (r.start && r.end) setOpen(false); }} />
           </div>
@@ -113,8 +113,8 @@ export default function StayBooking({ l, initial }: { l: BookingListing; initial
       <div className="mt-3 flex items-center justify-between rounded-lg2 border border-line px-4 py-3">
         <div><div className="text-[11px] text-muted">{t.booking.guests}</div><div className="text-[14px] font-medium">{t.search.guestsValue(guests)}</div></div>
         <div className="flex items-center gap-3">
-          <button type="button" aria-label="-" disabled={guests <= 1} onClick={() => setGuests(guests - 1)} className="grid h-9 w-9 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30"><Minus size={15} /></button>
-          <button type="button" aria-label="+" disabled={guests >= capMax} onClick={() => setGuests(guests + 1)} className="grid h-9 w-9 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30"><Plus size={15} /></button>
+          <button type="button" aria-label="-" disabled={guests <= 1} onClick={() => setGuests(guests - 1)} className="grid h-11 w-11 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30"><Minus size={15} /></button>
+          <button type="button" aria-label="+" disabled={guests >= capMax} onClick={() => setGuests(guests + 1)} className="grid h-11 w-11 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30"><Plus size={15} /></button>
         </div>
       </div>
       <p className="mt-1.5 px-1 text-xs text-muted">{t.stay.standardCapacity(unit?.capacity_std ?? l.capacity_std)} · {t.stay.maxCapacity(capMax)}</p>

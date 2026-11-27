@@ -62,7 +62,7 @@ export default function ListingCard({ l, className = "", priority }: { l: Listin
       </Link>
       <button
         type="button" onClick={() => toggleFavorite(l.id)} aria-pressed={fav} aria-label={fav ? t.card.unfavorite : t.card.favorite}
-        className="absolute end-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 backdrop-blur transition-transform hover:scale-105"
+        className="absolute end-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-white/90 backdrop-blur transition-transform hover:scale-105"
       >
         <Heart size={17} className={fav ? "fill-danger text-danger" : "text-ink"} />
       </button>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toGregorian, toJalaali, jalaaliMonthLength } from "jalaali-js";
-import { addDays, diffNights, todayISO, toDate } from "@/lib/dates";
+import { addDays, diffNights, formatDate, todayISO, toDate } from "@/lib/dates";
 import { digits } from "@/lib/util";
 import type { Locale } from "@/i18n";
 
@@ -59,13 +59,16 @@ export default function DateRangePicker({
   unavailable?: Set<string> | string[];
   minNights?: number;
   hint?: string;
-  labels: { prev: string; next: string; today: string };
+  labels: { prev: string; next: string; today: string; unavailable?: string };
   months?: 1 | 2;
 }) {
   const today = todayISO();
   const unav = useMemo(() => (unavailable instanceof Set ? unavailable : new Set(unavailable ?? [])), [unavailable]);
   const [cursor, setCursor] = useState<Month>(() => monthOfISO(value.start ?? today, locale));
   const [hover, setHover] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const pending = useRef<string | null>(null);
+  const [focusIso, setFocusIso] = useState<string>(value.start ?? today);
   const [wide, setWide] = useState(true);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
@@ -83,6 +86,15 @@ export default function DateRangePicker({
     return null;
   }, [value.start, unav]);
 
+  useEffect(() => {
+    // keep exactly one tab stop in the grid even when the remembered day isn't on screen
+    const r = root.current;
+    if (r && !r.querySelector('[data-iso][tabindex="0"]')) r.querySelector('[data-iso]:not([disabled])')?.setAttribute("tabindex", "0");
+    if (!pending.current) return;
+    const el = root.current?.querySelector<HTMLButtonElement>(`[data-iso="${pending.current}"]`);
+    if (el && !el.disabled) { el.focus(); pending.current = null; }
+  });
+
   function disabled(iso: string) {
     if (iso < today) return true;
     if (selectingEnd) {
@@ -99,12 +111,29 @@ export default function DateRangePicker({
   }
   const rangeEnd = value.end ?? (selectingEnd && hover && hover > value.start! && !disabled(hover) ? hover : null);
   const week = locale === "fa" ? FA_WEEK : EN_WEEK;
+  function onKey(e: React.KeyboardEvent) {
+    const cur = (e.target as HTMLElement).closest<HTMLElement>("[data-iso]")?.dataset.iso;
+    if (!cur) return;
+    const rtl = locale === "fa";
+    const step = e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : e.key === "ArrowDown" ? 7 : e.key === "ArrowUp" ? -7 : 0;
+    if (!step) return;
+    e.preventDefault();
+    let target = cur;
+    for (let i = 0; i < 60; i++) { // skip disabled days in the same direction
+      target = addDays(target, step);
+      if (!disabled(target)) break;
+    }
+    if (disabled(target)) return;
+    const el = root.current?.querySelector<HTMLButtonElement>(`[data-iso="${target}"]`);
+    if (el) el.focus();
+    else { pending.current = target; setCursor(monthOfISO(target, locale)); }
+  }
   const dirIsRtl = locale === "fa";
   const Prev = dirIsRtl ? ChevronRight : ChevronLeft;
   const Next = dirIsRtl ? ChevronLeft : ChevronRight;
 
   return (
-    <div className="w-full" dir={dirIsRtl ? "rtl" : "ltr"}>
+    <div ref={root} className="w-full" dir={dirIsRtl ? "rtl" : "ltr"} onKeyDown={onKey}>
       <div className={`grid gap-8 ${count === 2 ? "md:grid-cols-2" : ""}`}>
         {Array.from({ length: count }).map((_, k) => {
           const mo = shift(cursor, k);
@@ -129,15 +158,19 @@ export default function DateRangePicker({
                   const edge = isStart || isEnd || (rangeEnd === iso);
                   const bg = isStart || isEnd ? "bg-ink text-white" : inRange || edge ? "bg-primary-soft" : "";
                   return (
-                    <div key={iso} className={`relative flex h-11 items-center justify-center ${inRange ? "bg-primary-soft" : ""} ${isStart && rangeEnd ? (dirIsRtl ? "bg-gradient-to-l" : "bg-gradient-to-r") + " from-transparent from-50% to-primary-soft to-50%" : ""} ${(isEnd || rangeEnd === iso) && value.start ? (dirIsRtl ? "bg-gradient-to-r" : "bg-gradient-to-l") + " from-transparent from-50% to-primary-soft to-50%" : ""}`}>
+                    <div key={iso} className={`relative flex h-12 items-center justify-center ${inRange ? "bg-primary-soft" : ""} ${isStart && rangeEnd ? (dirIsRtl ? "bg-gradient-to-l" : "bg-gradient-to-r") + " from-transparent from-50% to-primary-soft to-50%" : ""} ${(isEnd || rangeEnd === iso) && value.start ? (dirIsRtl ? "bg-gradient-to-r" : "bg-gradient-to-l") + " from-transparent from-50% to-primary-soft to-50%" : ""}`}>
                       <button
                         type="button"
                         disabled={dis}
                         onClick={() => pick(iso)}
                         onMouseEnter={() => setHover(iso)}
-                        aria-label={iso}
+                        data-iso={iso}
+                        tabIndex={iso === focusIso && !dis ? 0 : -1}
+                        onFocus={() => setFocusIso(iso)}
+                        aria-label={`${formatDate(iso, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${dis && unav.has(iso) && iso >= today && labels.unavailable ? ", " + labels.unavailable : ""}`}
                         aria-pressed={isStart || isEnd}
-                        className={`h-10 w-10 rounded-full text-[14px] transition-colors ${bg} ${!bg && !dis ? "hover:bg-line" : ""} ${dis ? "cursor-not-allowed text-muted/50 " + (unav.has(iso) && iso >= today ? "line-through" : "") : ""} ${iso === today && !bg ? "ring-1 ring-ink" : ""}`}
+                        aria-current={iso === today ? "date" : undefined}
+                        className={`h-11 w-11 rounded-full text-[14px] transition-colors ${bg} ${!bg && !dis ? "hover:bg-line" : ""} ${dis ? "cursor-not-allowed text-muted/50 " + (unav.has(iso) && iso >= today ? "line-through" : "") : ""} ${iso === today && !bg ? "ring-1 ring-ink" : ""}`}
                       >
                         {digits(dayNumber(iso, locale), locale)}
                       </button>

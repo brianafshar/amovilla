@@ -130,7 +130,7 @@ export default function SearchBar({ initial, onSubmitted, className = "" }: { in
       {panel === "dates" && (
         <div className="pop absolute start-0 end-0 top-full z-50 mx-auto mt-3 w-full rounded-xl2 border border-line bg-surface p-5 shadow-float md:w-[min(720px,100%)] md:p-7" role="dialog" aria-label={t.search.selectDates}>
           <DateRangePicker
-            value={range} locale={locale} labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today }}
+            value={range} locale={locale} labels={{ prev: t.calendar.prev, next: t.calendar.next, today: t.calendar.today, unavailable: t.calendar.unavailable }}
             hint={range.start && !range.end ? t.calendar.selectCheckOut : range.start && range.end ? t.search.nightsCount(nights) : t.calendar.selectCheckIn}
             onChange={(r) => { setRange(r); if (r.start && r.end) setPanel("guests"); }}
           />
@@ -146,9 +146,9 @@ export default function SearchBar({ initial, onSubmitted, className = "" }: { in
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{t.search.guests}</span>
             <div className="flex items-center gap-3">
-              <button aria-label="-" className="grid h-9 w-9 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30" disabled={guests <= 1} onClick={() => setGuests(guests - 1)}><Minus size={16} /></button>
+              <button aria-label="-" className="grid h-11 w-11 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30" disabled={guests <= 1} onClick={() => setGuests(guests - 1)}><Minus size={16} /></button>
               <span className="w-8 text-center text-[15px] font-semibold">{fmtNum(guests, locale)}</span>
-              <button aria-label="+" className="grid h-9 w-9 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30" disabled={guests >= 30} onClick={() => setGuests(guests + 1)}><Plus size={16} /></button>
+              <button aria-label="+" className="grid h-11 w-11 place-items-center rounded-full border border-line hover:bg-surface-alt disabled:opacity-30" disabled={guests >= 30} onClick={() => setGuests(guests + 1)}><Plus size={16} /></button>
             </div>
           </div>
           <button className="btn-dark mt-4 w-full !py-2.5" onClick={submit}>{t.search.button}</button>

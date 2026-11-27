@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, CreditCard, Wallet } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, Clock, CreditCard, MessageCircle, Wallet } from "lucide-react";
 import { useApp } from "./Providers";
 import { PriceBreakdown, StatusBadge, type Breakdown } from "./Booking";
-import { api, ApiError } from "@/lib/client";
-import { formatDate } from "@/lib/dates";
+import { api, errorText } from "@/lib/client";
+import { buildIcs, formatDate } from "@/lib/dates";
 import { href, imgUrl } from "@/lib/util";
 import { fmtMoney, fmtNum } from "@/i18n";
 
@@ -18,21 +18,21 @@ interface Data {
 }
 
 export default function CheckoutView({ code }: { code: string }) {
-  const { locale, t, user, userLoaded, openLogin, refreshUser } = useApp();
+  const { locale, t, user, userLoaded, openLogin, refreshUser, toast } = useApp();
   const [data, setData] = useState<Data | null>(null);
   const [method, setMethod] = useState<"gateway" | "wallet">("gateway");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [now, setNow] = useState(Date.now());
 
-  const load = async () => { try { setData(await api<Data>(`/api/bookings/${code}`)); } catch (e) { setErr(e instanceof ApiError && e.status === 401 ? "login" : t.common.error); } };
+  const load = async () => { try { setData(await api<Data>(`/api/bookings/${code}`)); } catch (e) { setErr(e instanceof Error && "status" in e && (e as { status: number }).status === 401 ? "login" : errorText(e, t)); } };
   useEffect(() => { if (userLoaded) { if (user) void load(); else setErr("login"); } /* eslint-disable-next-line */ }, [userLoaded, user]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(h); }, []);
 
   async function pay() {
     setBusy(true); setErr("");
     try { await api(`/api/bookings/${code}/pay`, { method: "POST", json: { method } }); await load(); await refreshUser(); }
-    catch (e) { setErr(e instanceof ApiError && e.code === "insufficient_wallet" ? (locale === "fa" ? "موجودی کیف پول کافی نیست" : "Insufficient wallet balance") : t.common.error); }
+    catch (e) { const m = errorText(e, t); setErr(m); toast(m, "error"); }
     finally { setBusy(false); }
   }
 
@@ -46,14 +46,38 @@ export default function CheckoutView({ code }: { code: string }) {
   const mm = String(Math.floor(left / 60)).padStart(2, "0"), ss = String(left % 60).padStart(2, "0");
   const payable = b.status === "pending_payment" && left > 0;
 
+  const downloadIcs = () => {
+    const ics = buildIcs({ uid: b.code, title: title, start: b.check_in, end: b.check_out, description: `${t.booking.code}: ${b.code}` });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+    a.download = `${b.code}.ics`; a.click(); URL.revokeObjectURL(a.href);
+  };
   return (
     <div className={shell}>
-      <h1 className="mb-6 text-3xl font-semibold">{t.booking.checkout}</h1>
+      <h1 className="mb-5 text-3xl font-semibold">{t.booking.checkout}</h1>
+      <ol className="mb-6 flex items-center gap-3 text-sm" aria-label={t.booking.checkout}>
+        {([[t.ux.steps.select, "done"], [t.ux.steps.payment, b.status === "confirmed" ? "done" : "current"], [t.ux.steps.done, b.status === "confirmed" ? "current" : "todo"]] as const).map(([label, st], i) => (
+          <li key={i} className="flex items-center gap-3" aria-current={st === "current" ? "step" : undefined}>
+            <span className={`grid h-8 w-8 place-items-center rounded-full text-xs font-semibold ${st === "done" ? "bg-ink text-white" : st === "current" ? "bg-primary" : "border border-line text-muted"}`}>{st === "done" ? <Check size={15} /> : fmtNum(i + 1, locale)}</span>
+            <span className={st === "todo" ? "text-muted" : "font-medium"}>{label}</span>
+            {i < 2 && <span className="h-px w-6 bg-line sm:w-12" aria-hidden />}
+          </li>
+        ))}
+      </ol>
       <div className="grid gap-6 md:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           {b.status === "confirmed" && (
-            <div className="card-xl p-8 text-center"><CheckCircle2 size={48} className="mx-auto mb-3" strokeWidth={1.5} /><h2 className="text-2xl font-semibold">{t.booking.paid}</h2><p className="mt-2 text-muted">{t.booking.paidHint}</p>
-              <Link href={href(locale, "/account")} className="btn-primary mt-6">{t.nav.myBookings}</Link></div>
+            <div className="card-xl p-8 md:p-10">
+              <div className="text-center"><span className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-primary"><CheckCircle2 size={34} strokeWidth={1.6} /></span>
+                <h2 className="text-2xl font-semibold md:text-3xl">{t.booking.paid}</h2><p className="mx-auto mt-2 max-w-md text-muted">{t.booking.paidHint}</p>
+                <p className="mt-4 text-sm"><span className="text-muted">{t.booking.code}: </span><span dir="ltr" className="font-mono text-base font-semibold">{b.code}</span></p></div>
+              <h3 className="mb-3 mt-8 text-sm font-semibold text-muted">{t.ux.nextSteps}</h3>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <button onClick={downloadIcs} className="flex flex-col items-center gap-2 rounded-lg2 bg-surface-alt px-4 py-5 text-center text-sm font-medium hover:bg-primary-soft"><CalendarPlus size={22} strokeWidth={1.6} />{t.ux.addToCalendar}</button>
+                <Link href={href(locale, `/stay/${l.id}#chat`)} className="flex flex-col items-center gap-2 rounded-lg2 bg-surface-alt px-4 py-5 text-center text-sm font-medium hover:bg-primary-soft"><MessageCircle size={22} strokeWidth={1.6} />{t.ux.chatHost}</Link>
+                <Link href={href(locale, "/account")} className="flex flex-col items-center gap-2 rounded-lg2 bg-ink px-4 py-5 text-center text-sm font-medium text-white hover:bg-ink-soft"><CheckCircle2 size={22} strokeWidth={1.6} />{t.nav.myBookings}</Link>
+              </div>
+            </div>
           )}
           {b.status === "pending_host" && <div className="card-xl p-8"><Clock className="mb-3" /><h2 className="text-xl font-semibold">{t.booking.status.pending_host}</h2><p className="mt-2 text-muted">{locale === "fa" ? "درخواست شما برای میزبان ارسال شد. بعد از تایید می‌توانید پرداخت کنید." : "Your request was sent to the host. You can pay once it's approved."}</p></div>}
           {(b.status === "expired" || b.status === "cancelled") && <div className="card-xl p-8"><StatusBadge status={b.status} /></div>}
@@ -70,6 +94,7 @@ export default function CheckoutView({ code }: { code: string }) {
               </div>
               {method === "gateway" && <p className="mt-3 text-xs text-muted">{t.booking.gatewayNote}</p>}
               {err && err !== "login" && <p className="mt-3 text-sm text-danger" role="alert">{err}</p>}
+              <ul className="mt-4 space-y-1 text-xs text-muted">{t.ux.tipPoints.map((x) => <li key={x} className="flex items-center gap-2"><Check size={13} />{x}</li>)}</ul>
               <button className="btn-primary mt-6 w-full !py-4" disabled={busy} onClick={pay}>{t.booking.payNow} · {fmtMoney(b.total, locale)} {t.units.toman}</button>
             </div>
           )}
