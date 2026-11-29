@@ -49,4 +49,4 @@ src/components/        UI (SearchBar, DateRangePicker, cards, panels)
 ```
 
 ## Real photos
-Until real photos exist the site shows generated illustrations. To use real ones, drop files into `public/photos/<scene>/` or run `npm run photos` with a free Pexels API key. Details: [`public/photos/README.md`](public/photos/README.md).
+Until real photos exist the site shows generated illustrations. To use real ones, drop files into `public/photos/<scene>/` or run `npm run photos` (works without a key via Openverse; credits appear at `/credits`). Details: [`public/photos/README.md`](public/photos/README.md).

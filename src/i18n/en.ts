@@ -370,6 +370,10 @@ const en: Dict = {
     invalid_input: "Some details are invalid. Check the highlighted fields.",
   },
   ux: {
+    creditsTitle: "Photo credits",
+    creditsIntro: "Photos on this site come from free sources licensed for commercial use. The photographer and license of each photo are listed below.",
+    creditsLink: "Photo credits",
+    creditsEmpty: "No real photos have been added yet; current images are generated illustrations.",
     skip: "Skip to main content",
     showMore: "Show more",
     showLess: "Show less",

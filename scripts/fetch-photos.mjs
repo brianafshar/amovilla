@@ -1,83 +1,118 @@
 #!/usr/bin/env node
 /**
- * Downloads real, commercially-usable photos from Pexels into public/photos/<scene>/.
- *   1. Get a free API key: https://www.pexels.com/api/
- *   2. PowerShell:  $env:PEXELS_API_KEY="your-key"; npm run photos
- *      bash/zsh:    PEXELS_API_KEY=your-key npm run photos
- * Options: --per=12 (photos per scene)   --only=villa,sea   --force (re-download)
- * Pexels license: free for commercial use, attribution not required (credits are still written to CREDITS.md).
+ * Downloads real, commercially-usable photos into public/photos/<scene>/ and records credits.
+ *
+ * Providers (pick one with --provider=…; otherwise chosen from the env vars you have set):
+ *   openverse  – NO key needed. CC0 / public-domain / CC-BY / CC-BY-SA photos (Wikimedia Commons, Flickr…).
+ *                Attribution is REQUIRED for BY and BY-SA → the site's /credits page lists it automatically.
+ *   pixabay    – free key (PIXABAY_API_KEY, https://pixabay.com/api/docs/). Pixabay license, attribution optional.
+ *   pexels     – free key (PEXELS_API_KEY, https://www.pexels.com/api/ – key issuance is sometimes paused).
+ *
+ *   PowerShell:  npm run photos                              (openverse)
+ *                $env:PIXABAY_API_KEY="…"; npm run photos    (pixabay)
+ * Options: --per=12  --only=villa,sea  --force  --provider=openverse|pixabay|pexels
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const KEY = process.env.PEXELS_API_KEY;
-const BASE = process.env.PEXELS_API_BASE || "https://api.pexels.com";
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? true]; }));
+const provider = args.provider || (process.env.PIXABAY_API_KEY ? "pixabay" : process.env.PEXELS_API_KEY ? "pexels" : "openverse");
 const PER = Number(args.per) || 12;
 const ONLY = typeof args.only === "string" ? args.only.split(",") : null;
 const OUT = path.resolve("public/photos");
+const MAX_HERO_BYTES = 4_000_000;
 
-// scene -> search queries (merged until PER photos are collected) + orientation + which Pexels size to keep
 const SCENES = {
-  hero: { orientation: "landscape", size: "large2x", per: 4, queries: ["wooden cabin forest mist", "villa pool sunset", "mountain cabin lake"] },
-  villa: { orientation: "portrait", size: "large", queries: ["luxury villa swimming pool", "modern villa exterior", "villa garden terrace", "private pool house"] },
-  forest: { orientation: "portrait", size: "large", queries: ["wooden cabin in forest", "a-frame cabin", "forest cottage", "cabin jacuzzi forest"] },
-  sea: { orientation: "portrait", size: "large", queries: ["beach house sea view", "seaside villa", "sea view terrace house", "coastal cottage"] },
-  desert: { orientation: "portrait", size: "large", queries: ["traditional persian house courtyard", "historic courtyard house", "adobe house", "iran traditional architecture"] },
-  city: { orientation: "portrait", size: "large", queries: ["modern apartment interior", "cozy apartment living room", "city apartment building", "furnished studio apartment"] },
+  hero: { orientation: "landscape", per: 4, queries: ["wooden cabin forest", "villa swimming pool sunset", "mountain cabin lake"] },
+  villa: { orientation: "portrait", queries: ["luxury villa swimming pool", "modern villa exterior", "villa garden terrace"] },
+  forest: { orientation: "portrait", queries: ["wooden cabin in forest", "a-frame cabin", "forest cottage"] },
+  sea: { orientation: "portrait", queries: ["beach house sea view", "seaside villa", "coastal cottage"] },
+  desert: { orientation: "portrait", queries: ["traditional persian house courtyard", "iran traditional house architecture", "historic courtyard house"] },
+  city: { orientation: "portrait", queries: ["modern apartment interior", "cozy apartment living room", "apartment building facade"] },
 };
 
-if (!KEY) { console.error("Missing PEXELS_API_KEY. Get a free key at https://www.pexels.com/api/"); process.exit(1); }
+const net = (base) => (url, init) => fetch(url, init).catch(() => { throw new Error(`Could not reach ${base}. Check your internet connection / VPN / proxy.`); });
+const need = (res, who) => {
+  if (res.status === 401 || res.status === 403) throw new Error(`${who} rejected the request (${res.status}) – check your API key.`);
+  if (res.status === 429) throw new Error(`${who} rate limit reached (429). Wait a while and run again; files already downloaded are kept.`);
+  if (!res.ok) throw new Error(`${who} error ${res.status}`);
+};
 
-async function api(q, orientation, page = 1) {
-  const url = `${BASE}/v1/search?query=${encodeURIComponent(q)}&orientation=${orientation}&per_page=30&page=${page}`;
-  const res = await fetch(url, { headers: { Authorization: KEY } }).catch(() => { throw new Error(`Could not reach ${BASE}. Check your internet connection / VPN / proxy.`); });
-  if (res.status === 401) throw new Error("Pexels rejected the API key (401).");
-  if (res.status === 429) throw new Error("Pexels rate limit reached (429). Wait an hour and run again; existing files are kept.");
-  if (!res.ok) throw new Error(`Pexels error ${res.status} for "${q}"`);
-  return (await res.json()).photos ?? [];
-}
+/** Each provider returns [{ id, url, author, authorUrl, sourceUrl, license }] */
+const PROVIDERS = {
+  async pexels(q, orientation, scene) {
+    const KEY = process.env.PEXELS_API_KEY; if (!KEY) throw new Error("Set PEXELS_API_KEY (or use --provider=openverse).");
+    const base = process.env.PEXELS_API_BASE || "https://api.pexels.com";
+    const res = await net(base)(`${base}/v1/search?query=${encodeURIComponent(q)}&orientation=${orientation}&per_page=30`, { headers: { Authorization: KEY } });
+    need(res, "Pexels");
+    return ((await res.json()).photos ?? []).map((p) => ({ id: p.id, url: p.src[scene === "hero" ? "large2x" : "large"], author: p.photographer, authorUrl: p.photographer_url, sourceUrl: p.url, license: "Pexels License" }));
+  },
+  async pixabay(q, orientation) {
+    const KEY = process.env.PIXABAY_API_KEY; if (!KEY) throw new Error("Set PIXABAY_API_KEY (or use --provider=openverse).");
+    const base = process.env.PIXABAY_API_BASE || "https://pixabay.com";
+    const res = await net(base)(`${base}/api/?key=${KEY}&q=${encodeURIComponent(q)}&image_type=photo&safesearch=true&per_page=30&orientation=${orientation === "portrait" ? "vertical" : "horizontal"}`);
+    need(res, "Pixabay");
+    return ((await res.json()).hits ?? []).map((p) => ({ id: p.id, url: p.largeImageURL, author: p.user, authorUrl: `https://pixabay.com/users/${p.user}-${p.user_id}/`, sourceUrl: p.pageURL, license: "Pixabay License" }));
+  },
+  async openverse(q, orientation, scene) {
+    const base = process.env.OPENVERSE_API_BASE || "https://api.openverse.org";
+    const res = await net(base)(`${base}/v1/images/?q=${encodeURIComponent(q)}&license=cc0,pdm,by,by-sa&category=photograph&aspect_ratio=${orientation === "portrait" ? "tall" : "wide"}&size=large&mature=false&page_size=20`, { headers: { "User-Agent": "rentamovilla-photo-fetch" } });
+    need(res, "Openverse");
+    return ((await res.json()).results ?? []).map((p) => ({
+      id: String(p.id).slice(0, 8),
+      url: scene === "hero" ? p.url : p.thumbnail || p.url, // thumbnails are ~600px: small downloads for cards
+      author: p.creator || "Unknown", authorUrl: p.creator_url || "", sourceUrl: p.foreign_landing_url,
+      license: `${String(p.license).toUpperCase()}${p.license_version ? " " + p.license_version : ""}`,
+    }));
+  },
+};
+if (!PROVIDERS[provider]) { console.error(`Unknown provider "${provider}". Use openverse, pixabay or pexels.`); process.exit(1); }
 
+const IMG = /\.(jpe?g|png|webp|avif)$/i;
 async function main() {
-const credits = [];
-let total = 0;
-for (const [scene, cfg] of Object.entries(SCENES)) {
-  if (ONLY && !ONLY.includes(scene)) continue;
-  const want = cfg.per ?? PER;
-  const dir = path.join(OUT, scene);
-  await fs.mkdir(dir, { recursive: true });
-  if (args.force) for (const f of await fs.readdir(dir)) if (/\.(jpe?g|png|webp)$/i.test(f)) await fs.rm(path.join(dir, f));
-  const have = (await fs.readdir(dir)).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).length;
-  if (have >= want) { console.log(`${scene}: ${have} photos already present, skipping`); continue; }
+  console.log(`Provider: ${provider}`);
+  await fs.mkdir(OUT, { recursive: true });
+  const creditsFile = path.join(OUT, "credits.json");
+  let credits = []; try { credits = JSON.parse(await fs.readFile(creditsFile, "utf8")); } catch { /* first run */ }
+  let total = 0;
 
-  const seen = new Set();
-  const picked = [];
-  // round-robin over queries so a scene mixes different looks
-  const results = await Promise.all(cfg.queries.map((q) => api(q, cfg.orientation)));
-  for (let i = 0; picked.length < want - have && i < 30; i++) {
-    for (const list of results) {
-      const p = list[i];
-      if (p && !seen.has(p.id) && p.src?.[cfg.size]) { seen.add(p.id); picked.push(p); }
-      if (picked.length >= want - have) break;
+  for (const [scene, cfg] of Object.entries(SCENES)) {
+    if (ONLY && !ONLY.includes(scene)) continue;
+    const want = cfg.per ?? PER;
+    const dir = path.join(OUT, scene);
+    await fs.mkdir(dir, { recursive: true });
+    if (args.force) { for (const f of await fs.readdir(dir)) if (IMG.test(f)) await fs.rm(path.join(dir, f)); credits = credits.filter((c) => c.scene !== scene); }
+    let n = (await fs.readdir(dir)).filter((f) => IMG.test(f)).length;
+    if (n >= want) { console.log(`${scene}: ${n} photos already present, skipping`); continue; }
+
+    const queries = provider === "openverse" ? cfg.queries.slice(0, 2) : cfg.queries; // be gentle with anonymous rate limits
+    const lists = [];
+    for (const q of queries) lists.push(await PROVIDERS[provider](q, cfg.orientation, scene));
+    const seen = new Set(credits.map((c) => c.sourceUrl));
+    let added = 0;
+    for (let i = 0; i < 30 && n < want; i++) {
+      for (const list of lists) {
+        const p = list[i];
+        if (!p || !p.url || seen.has(p.sourceUrl) || n >= want) continue;
+        seen.add(p.sourceUrl);
+        const img = await fetch(p.url).catch(() => null);
+        if (!img || !img.ok) { console.warn(`  ! skipped ${p.id}`); continue; }
+        const buf = Buffer.from(await img.arrayBuffer());
+        if (scene === "hero" && buf.length > MAX_HERO_BYTES) { console.warn(`  ! skipped ${p.id} (too large for a hero image)`); continue; }
+        const ext = (img.headers.get("content-type") || "").includes("png") ? "png" : (img.headers.get("content-type") || "").includes("webp") ? "webp" : "jpg";
+        const name = `${String(++n).padStart(2, "0")}-${provider}-${p.id}.${ext}`;
+        await fs.writeFile(path.join(dir, name), buf);
+        credits.push({ scene, file: `${scene}/${name}`, author: p.author, authorUrl: p.authorUrl, sourceUrl: p.sourceUrl, license: p.license, provider });
+        added++; total++;
+      }
     }
+    console.log(`${scene}: +${added} photos`);
   }
-  let n = have;
-  for (const p of picked) {
-    const file = path.join(dir, `${String(++n).padStart(2, "0")}-pexels-${p.id}.jpg`);
-    const img = await fetch(p.src[cfg.size]).catch(() => ({ ok: false, status: "network" }));
-    if (!img.ok) { console.warn(`  ! skipped ${p.id} (${img.status})`); n--; continue; }
-    await fs.writeFile(file, Buffer.from(await img.arrayBuffer()));
-    credits.push(`- ${scene}/${path.basename(file)} — Photo by ${p.photographer} (${p.photographer_url}) on Pexels: ${p.url}`);
-    total++;
-  }
-  console.log(`${scene}: +${picked.length} photos`);
-}
 
-if (credits.length) {
-  const file = path.join(OUT, "CREDITS.md");
-  let prev = ""; try { prev = await fs.readFile(file, "utf8"); } catch { /* first run */ }
-  await fs.writeFile(file, (prev || "# Photo credits\n\nPhotos from [Pexels](https://www.pexels.com) (free to use commercially).\n\n") + credits.join("\n") + "\n");
-}
-console.log(`Done: ${total} new photos. Reload the page to see them.`);
+  await fs.writeFile(creditsFile, JSON.stringify(credits, null, 2));
+  const md = ["# Photo credits", "", "Also shown on the site at /credits (required for CC BY / BY-SA licenses).", "",
+    ...credits.map((c) => `- ${c.file} — ${c.author}${c.authorUrl ? ` (${c.authorUrl})` : ""}, ${c.license}, ${c.sourceUrl}`)];
+  await fs.writeFile(path.join(OUT, "CREDITS.md"), md.join("\n") + "\n");
+  console.log(`Done: ${total} new photos. Reload the page to see them. Credits: public/photos/credits.json`);
 }
 main().catch((e) => { console.error(`\nFailed: ${e.message}`); process.exit(1); });

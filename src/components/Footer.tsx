@@ -42,7 +42,7 @@ export default function Footer() {
             <div className="space-y-1"><div>{f.phone}</div><div>{f.email}</div></div>
             <div className="flex flex-wrap gap-2">{f.trust.map((x) => <span key={x} className="rounded-md2 border border-dashed border-line px-3 py-2 text-xs">{x}</span>)}</div>
           </div>
-          <p className="mt-6 text-xs text-muted">© {f.copyright}</p>
+          <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted"><span>© {f.copyright}</span><Link href={href(locale, "/credits")} className="underline underline-offset-4 hover:text-ink">{t.ux.creditsLink}</Link></p>
         </div>
       </div>
     </footer>

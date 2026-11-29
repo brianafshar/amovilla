@@ -13,10 +13,21 @@ public/photos/
 ```
 Accepted: `.jpg .jpeg .png .webp .avif`. Each listing deterministically gets the same photo; a stay's gallery never repeats a photo while the folder has ≥ 5 images.
 
-**Auto-download (free, commercial use allowed):** get a key at https://www.pexels.com/api/ then
+**Auto-download:** `npm run photos` (provider is chosen from what you have set):
+
+| provider | key | notes |
+|---|---|---|
+| `openverse` (default) | none | CC0 / public domain / CC BY / CC BY-SA photos (Wikimedia Commons, Flickr…). Attribution is **required** for BY / BY-SA and is shown automatically at `/credits`. Anonymous rate limits are low: if you see a 429, wait and run again. |
+| `pixabay` | `$env:PIXABAY_API_KEY="…"` (https://pixabay.com/api/docs/) | Pixabay license, attribution optional |
+| `pexels` | `$env:PEXELS_API_KEY="…"` (https://www.pexels.com/api/) | key issuance is sometimes paused |
 
 ```powershell
-$env:PEXELS_API_KEY="your-key"; npm run photos
+npm run photos                                   # openverse
+npm run photos -- --provider=pixabay --per=15    # pixabay
+npm run photos -- --only=desert --force          # redo one scene
 ```
+Credits are saved to `credits.json` / `CREDITS.md` and listed on the site at `/credits`.
 
-Use only photos you have the right to use. For real listings, replace these stock photos with the hosts' own photos.
+**By hand:** download photos from pexels.com, unsplash.com or pixabay.com (no API key needed), put them in the folders above, and keep the license terms. For anything that needs attribution, add it to `credits.json`.
+
+Use only photos you have the right to use. For real listings, replace stock photos with the hosts' own photos.
