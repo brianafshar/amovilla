@@ -57,7 +57,7 @@ export default function Home({ params }: { params: { locale: string } }) {
         <section className="relative">
           <div className="absolute inset-0 overflow-hidden rounded-xl2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imgUrl("hero-north", "forest")} alt="" className="h-full w-full object-cover" />
+            <img src={imgUrl("hero-north", "hero")} alt="" className="h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/10" />
           </div>
           <div className="relative flex min-h-[640px] flex-col justify-end gap-6 px-5 pb-6 pt-28 text-white md:min-h-[720px] md:px-10 md:pb-10">

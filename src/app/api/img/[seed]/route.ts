@@ -3,6 +3,9 @@
  * GET /api/img/{seed}?k=villa|forest|sea|desert|city  → deterministic SVG illustration.
  * Replace `listings.seed` usage with real photo URLs when you have them.
  */
+import fs from "node:fs";
+import path from "node:path";
+
 function hash(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -108,10 +111,41 @@ function city(r: () => number) {
 
 const SCENES: Record<string, (r: () => number) => string> = { villa, forest, sea, desert, city };
 
+/* ── real photos: drop files into public/photos/<scene>/ (see public/photos/README.md) ── */
+const PHOTO_ROOT = path.join(process.cwd(), "public", "photos");
+const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".avif": "image/avif" };
+const PHOTO_SCENES = ["hero", "villa", "forest", "sea", "desert", "city"];
+const listCache = new Map<string, { at: number; files: string[] }>();
+function photosFor(scene: string): string[] {
+  const hit = listCache.get(scene);
+  if (hit && Date.now() - hit.at < 10_000) return hit.files;
+  let files: string[] = [];
+  try { files = fs.readdirSync(path.join(PHOTO_ROOT, scene)).filter((f) => MIME[path.extname(f).toLowerCase()]).sort(); } catch { /* no folder yet */ }
+  listCache.set(scene, { at: Date.now(), files });
+  return files;
+}
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** Same listing → same photos. Gallery seeds look like "<seed>~<n>"; a coprime step keeps a gallery free of repeats. */
+function pickPhoto(files: string[], seed: string) {
+  const [base, n] = seed.split("~");
+  let step = 3; while (gcd(step, files.length) !== 1) step++;
+  return files[(hash(base) + Number(n || 0) * step) % files.length];
+}
+
 export async function GET(req: Request, { params }: { params: { seed: string } }) {
   const url = new URL(req.url);
-  const kind = SCENES[url.searchParams.get("k") ?? ""] ? (url.searchParams.get("k") as string) : "villa";
-  const h = hash(params.seed + kind);
+  const asked = url.searchParams.get("k") ?? "";
+  const photoScene = PHOTO_SCENES.includes(asked) ? asked : ""; // allow-list: no user input reaches the filesystem path
+  const photos = photoScene ? photosFor(photoScene) : [];
+  if (photos.length) {
+    const file = pickPhoto(photos, params.seed);
+    try {
+      const buf = fs.readFileSync(path.join(PHOTO_ROOT, photoScene, file));
+      return new Response(buf, { headers: { "Content-Type": MIME[path.extname(file).toLowerCase()], "Cache-Control": "public, max-age=3600" } });
+    } catch { /* fall through to the generated scene */ }
+  }
+  const kind = SCENES[asked] ? asked : asked === "hero" ? "forest" : "villa";
+  const h = hash(params.seed.split("~").join("-") + kind);
   const r = rng(h);
   const sky = kind === "city" ? ["#35506F", "#F0A97B"] : SKIES[h % SKIES.length];
   const sunX = 100 + r() * 600;

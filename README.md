@@ -47,3 +47,6 @@ src/lib/               pricing (single source of truth), dates, client helpers
 src/i18n/              fa / en dictionaries
 src/components/        UI (SearchBar, DateRangePicker, cards, panels)
 ```
+
+## Real photos
+Until real photos exist the site shows generated illustrations. To use real ones, drop files into `public/photos/<scene>/` or run `npm run photos` with a free Pexels API key. Details: [`public/photos/README.md`](public/photos/README.md).

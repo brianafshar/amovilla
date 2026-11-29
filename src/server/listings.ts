@@ -230,7 +230,7 @@ export function getListingDetail(id: number) {
     amenities,
     units,
     reviews: reviews.map((r) => ({ ...r, name: (r.name ?? "").split(" ")[0] || "Guest" })),
-    images: [0, 1, 2, 3, 4].map((i) => `${raw.seed}-${i}`),
+    images: [0, 1, 2, 3, 4].map((i) => (i === 0 ? raw.seed : `${raw.seed}~${i}`)),
   };
 }
 export type ListingDetail = NonNullable<ReturnType<typeof getListingDetail>>;

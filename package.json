@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "db:reset": "rm -f data/amovilla.db data/amovilla.db-shm data/amovilla.db-wal"
+    "db:reset": "rm -f data/amovilla.db data/amovilla.db-shm data/amovilla.db-wal",
+    "photos": "node scripts/fetch-photos.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
