@@ -34,7 +34,14 @@ export default function AccountPage() {
       if (mode === "login") {
         const result = await api<CurrentUser>("/auth/login/", { method: "POST", body: JSON.stringify({ mobile, password }) });
         setUser(result);
-      } else if (mode === "otp-login") {\n        await api("/auth/login/otp/", { method: "POST", body: JSON.stringify({ mobile }) });\n        setMode("otp-login-verify");\n        setNotice("اگر حساب فعالی با این شماره وجود داشته باشد، کد ورود ارسال می‌شود.");\n      } else if (mode === "otp-login-verify") {\n        const result = await api<CurrentUser>("/auth/login/otp/verify/", { method: "POST", body: JSON.stringify({ mobile, code }) });\n        setUser(result);\n      } else if (mode === "register") {
+      } else if (mode === "otp-login") {
+        await api("/auth/login/otp/", { method: "POST", body: JSON.stringify({ mobile }) });
+        setMode("otp-login-verify");
+        setNotice("اگر حساب فعالی با این شماره وجود داشته باشد، کد ورود ارسال می‌شود.");
+      } else if (mode === "otp-login-verify") {
+        const result = await api<CurrentUser>("/auth/login/otp/verify/", { method: "POST", body: JSON.stringify({ mobile, code }) });
+        setUser(result);
+      } else if (mode === "register") {
         await api("/auth/register/otp/", { method: "POST", body: JSON.stringify({ mobile }) });
         setMode("verify");
         setNotice("اگر سرویس پیامک پیکربندی شده باشد، کد تأیید ارسال می‌شود. در محیط توسعه کد در ترمینال بک‌اند نمایش داده می‌شود.");
@@ -88,11 +95,12 @@ export default function AccountPage() {
         <form onSubmit={submit} className="space-y-4">
           {mode === "register" && <div className="grid grid-cols-2 gap-3"><input className={fieldClass} placeholder="نام" value={firstName} onChange={e=>setFirstName(e.target.value)}/><input className={fieldClass} placeholder="نام خانوادگی" value={lastName} onChange={e=>setLastName(e.target.value)}/></div>}
           <label className="block text-xs font-semibold text-[#3a3a3a]">شماره موبایل<input className={`${fieldClass} mt-2`} dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09123456789" value={mobile} onChange={e=>setMobile(e.target.value)} required disabled={mode === "verify" || mode === "otp-login-verify"}/></label>
-          {mode === "verify" || mode === "otp-login-verify" ? <label className="block text-xs font-semibold text-[#3a3a3a]">کد تأیید<input className={`${fieldClass} mt-2 text-center tracking-[.5em]`} dir="ltr" inputMode="numeric" maxLength={6} placeholder="------" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} required/></label> : mode !== "otp-login" ? <label className="block text-xs font-semibold text-[#3a3a3a]">رمز عبور<input className={`${fieldClass} mt-2`} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="حداقل ۸ کاراکتر" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8}/></label>}
+          {mode === "verify" || mode === "otp-login-verify" ? <label className="block text-xs font-semibold text-[#3a3a3a]">کد تأیید<input className={`${fieldClass} mt-2 text-center tracking-[.5em]`} dir="ltr" inputMode="numeric" maxLength={6} placeholder="------" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} required/></label> : mode !== "otp-login" ? <label className="block text-xs font-semibold text-[#3a3a3a]">رمز عبور<input className={`${fieldClass} mt-2`} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="حداقل ۸ کاراکتر" value={password} onChange={e=>setPassword(e.target.value)} required minLength={8}/></label> : null}
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {notice && <p role="status" className="rounded-xl bg-[#eaf9c4] p-3 text-sm leading-6 text-[#3a3a3a]">{notice}</p>}
           <button type="submit" disabled={busy} className={`${primaryClass} w-full`}>{busy ? <LoaderCircle className="animate-spin" size={18}/> : mode === "verify" ? <CheckCircle2 size={18}/> : <ArrowLeft size={18}/>} {mode === "verify" ? "تأیید و ساخت حساب" : mode === "otp-login-verify" ? "ورود به حساب" : mode === "register" ? "دریافت کد تأیید" : mode === "otp-login" ? "دریافت کد ورود" : "ورود به حساب"}</button>
-          {(mode === "verify" || mode === "otp-login-verify") && <button type="button" onClick={()=>switchMode(mode === "verify" ? "register" : "otp-login")} className="w-full py-2 text-sm text-[#7a7a7a]">اصلاح شماره موبایل</button>}\n          {mode === "login" && <button type="button" onClick={()=>switchMode("otp-login")} className="w-full py-2 text-sm font-semibold text-[#3a3a3a]">ورود با کد یکبارمصرف</button>}
+          {(mode === "verify" || mode === "otp-login-verify") && <button type="button" onClick={()=>switchMode(mode === "verify" ? "register" : "otp-login")} className="w-full py-2 text-sm text-[#7a7a7a]">اصلاح شماره موبایل</button>}
+          {mode === "login" && <button type="button" onClick={()=>switchMode("otp-login")} className="w-full py-2 text-sm font-semibold text-[#3a3a3a]">ورود با کد یکبارمصرف</button>}
         </form>
       </section>
     </div>
