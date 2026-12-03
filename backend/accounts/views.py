@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from .models import CustomerProfile, OTPChallenge
 from .otp import consume_otp, issue_otp
 from .serializers import (
-    CurrentUserSerializer, LoginSerializer, OTPRequestSerializer,
+    CurrentUserSerializer, LoginSerializer, OTPRequestSerializer, OTPVerifySerializer,
     ProfileUpdateSerializer, RegisterSerializer, ResetPasswordSerializer,
 )
 
