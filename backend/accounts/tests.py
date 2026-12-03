@@ -85,6 +85,7 @@ class AccountAuthTests(TestCase):
             consume_otp(challenge.mobile, challenge.purpose, "123456")
 
     def test_login_with_otp_creates_session(self):
+        User.objects.create_user("09123456789", "StrongPass!234")
         OTPChallenge.objects.create(
             mobile="09123456789", purpose=OTPChallenge.Purpose.LOGIN,
             code_hash=make_password("123456"), expires_at=timezone.now() + timedelta(minutes=3),
