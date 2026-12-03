@@ -67,12 +67,16 @@ class CustomerProfileSerializer(serializers.ModelSerializer):
 
 
 class CurrentUserSerializer(serializers.ModelSerializer):
-    profile = CustomerProfileSerializer(read_only=True)
+    profile = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ("id", "mobile", "first_name", "last_name", "email", "mobile_verified_at", "profile")
         read_only_fields = fields
+
+    def get_profile(self, obj):
+        profile = getattr(obj, "profile", None)
+        return CustomerProfileSerializer(profile).data if profile else None
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
