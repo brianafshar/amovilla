@@ -46,7 +46,7 @@ class OTPChallenge(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["mobile","purpose","created_at"])]
+        indexes = [models.Index(fields=["mobile","purpose","created_at"], name="accounts_o_mobile_3eaa1f_idx")]
     @property
     def is_valid(self):
         return self.consumed_at is None and self.expires_at > timezone.now() and self.attempts < 5
