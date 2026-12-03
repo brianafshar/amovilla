@@ -37,26 +37,35 @@ def issue_otp(mobile: str, purpose: str) -> OTPChallenge:
     )
     try:
         get_sms_backend().send(mobile, f"کد تأیید عموویلا: {code}")
-    except (ImproperlyConfigured, Exception):
+    except Exception:
         challenge.delete()
         raise
     return challenge
 
 
-@transaction.atomic
 def consume_otp(mobile: str, purpose: str, code: str) -> OTPChallenge:
-    challenge = (
-        OTPChallenge.objects.select_for_update()
-        .filter(mobile=mobile, purpose=purpose, consumed_at__isnull=True)
-        .order_by("-created_at")
-        .first()
-    )
-    if not challenge or challenge.expires_at <= timezone.now() or challenge.attempts >= MAX_ATTEMPTS:
+    challenge = None
+    invalid = False
+    with transaction.atomic():
+        challenge = (
+            OTPChallenge.objects.select_for_update()
+            .filter(mobile=mobile, purpose=purpose, consumed_at__isnull=True)
+            .order_by("-created_at")
+            .first()
+        )
+        if (
+            not challenge
+            or challenge.expires_at <= timezone.now()
+            or challenge.attempts >= MAX_ATTEMPTS
+        ):
+            invalid = True
+        elif not check_password(code, challenge.code_hash):
+            challenge.attempts += 1
+            challenge.save(update_fields=["attempts"])
+            invalid = True
+        else:
+            challenge.consumed_at = timezone.now()
+            challenge.save(update_fields=["consumed_at"])
+    if invalid:
         raise ValidationError({"code": "کد تأیید نامعتبر یا منقضی شده است."})
-    if not check_password(code, challenge.code_hash):
-        challenge.attempts += 1
-        challenge.save(update_fields=["attempts"])
-        raise ValidationError({"code": "کد تأیید نامعتبر یا منقضی شده است."})
-    challenge.consumed_at = timezone.now()
-    challenge.save(update_fields=["consumed_at"])
     return challenge

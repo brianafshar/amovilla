@@ -50,18 +50,18 @@ class RegisterVerifyView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_verify"
 
-    @transaction.atomic
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         consume_otp(data["mobile"], OTPChallenge.Purpose.REGISTER, data["code"])
-        user = User.objects.create_user(
-            mobile=data["mobile"], password=data["password"],
-            first_name=data.get("first_name", ""), last_name=data.get("last_name", ""),
-            mobile_verified_at=timezone.now(),
-        )
-        CustomerProfile.objects.create(user=user)
+        with transaction.atomic():
+            user = User.objects.create_user(
+                mobile=data["mobile"], password=data["password"],
+                first_name=data.get("first_name", ""), last_name=data.get("last_name", ""),
+                mobile_verified_at=timezone.now(),
+            )
+            CustomerProfile.objects.create(user=user)
         login(request, user)
         return Response(CurrentUserSerializer(user).data, status=status.HTTP_201_CREATED)
 
@@ -130,17 +130,18 @@ class PasswordResetConfirmView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_verify"
 
-    @transaction.atomic
     def post(self, request):
         serializer = ResetPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = User.objects.select_for_update().filter(mobile=data["mobile"], is_active=True).first()
+        user = User.objects.filter(mobile=data["mobile"], is_active=True).first()
         if not user:
             return Response({"detail": "درخواست بازیابی معتبر نیست."}, status=400)
         consume_otp(data["mobile"], OTPChallenge.Purpose.RESET_PASSWORD, data["code"])
-        user.set_password(data["password"])
-        user.save(update_fields=["password"])
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=user.pk)
+            user.set_password(data["password"])
+            user.save(update_fields=["password"])
         return Response({"detail": "رمز عبور با موفقیت تغییر کرد."})
 
 
