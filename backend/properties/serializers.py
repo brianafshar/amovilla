@@ -20,6 +20,7 @@ class PropertySerializer(serializers.ModelSerializer):
     province_name = serializers.CharField(source="province.name", read_only=True)
     property_type_name = serializers.CharField(source="property_type.name", read_only=True)
     amenity_names = serializers.SlugRelatedField(source="amenities", many=True, read_only=True, slug_field="name")
+
     class Meta:
         model = Property
         fields = [
@@ -32,24 +33,38 @@ class PropertySerializer(serializers.ModelSerializer):
         read_only_fields = ["id","created_at","published_at","status","is_featured"]
 
     def validate(self, attrs):
-        section = attrs.get("section_type", getattr(self.instance,"section_type",None))
+        instance = self.instance
+        section = attrs.get("section_type", getattr(instance,"section_type",None))
+        province = attrs.get("province", getattr(instance,"province",None))
+        city = attrs.get("city", getattr(instance,"city",None))
+        area = attrs.get("area", getattr(instance,"area",None))
+        property_type = attrs.get("property_type", getattr(instance,"property_type",None))
+        if province and city and city.province_id != province.id:
+            raise serializers.ValidationError({"city":"شهر انتخاب‌شده متعلق به استان انتخاب‌شده نیست."})
+        if area and city and area.city_id != city.id:
+            raise serializers.ValidationError({"area":"منطقه انتخاب‌شده متعلق به شهر انتخاب‌شده نیست."})
+        if property_type and property_type.applicable_sections and section not in property_type.applicable_sections:
+            raise serializers.ValidationError({"property_type":"این نوع ملک برای بخش انتخاب‌شده فعال نیست."})
+
         financial = {
-            "short_stay": ["base_price_per_night"],
-            "rent": ["deposit_amount","monthly_rent_amount"],
-            "sale": ["sale_price"],
+            "short_stay":["base_price_per_night"],
+            "rent":["deposit_amount","monthly_rent_amount"],
+            "sale":["sale_price"],
         }
-        relevant = set(financial.get(section, []))
-        for field in ["base_price_per_night","extra_guest_price","minimum_nights","deposit_amount","monthly_rent_amount","sale_price"]:
-            if field not in relevant and field != "extra_guest_price" and field != "minimum_nights":
+        relevant = set(financial.get(section,[]))
+        for field in ["base_price_per_night","deposit_amount","monthly_rent_amount","sale_price"]:
+            if field not in relevant:
                 attrs[field] = None
+
+        def value(field):
+            return attrs.get(field, getattr(instance,field,None))
         if section == "short_stay":
-            if attrs.get("base_price_per_night", getattr(self.instance,"base_price_per_night",None)) is None:
+            if value("base_price_per_night") is None:
                 raise serializers.ValidationError({"base_price_per_night":"برای اجاره کوتاه‌مدت قیمت پایه شبانه الزامی است."})
-            minimum = attrs.get("minimum_nights", getattr(self.instance,"minimum_nights",None))
-            if minimum is None or minimum < 1:
+            if value("minimum_nights") is None or value("minimum_nights") < 1:
                 raise serializers.ValidationError({"minimum_nights":"حداقل مدت اقامت باید مشخص شود."})
-        if section == "rent" and attrs.get("monthly_rent_amount", getattr(self.instance,"monthly_rent_amount",None)) is None:
+        elif section == "rent" and value("monthly_rent_amount") is None:
             raise serializers.ValidationError({"monthly_rent_amount":"مبلغ اجاره ماهانه را وارد کنید."})
-        if section == "sale" and attrs.get("sale_price", getattr(self.instance,"sale_price",None)) is None:
+        elif section == "sale" and value("sale_price") is None:
             raise serializers.ValidationError({"sale_price":"قیمت کل ملک را وارد کنید."})
         return attrs
