@@ -89,6 +89,45 @@ class LoginView(APIView):
         return Response(CurrentUserSerializer(user).data)
 
 
+
+@method_decorator(csrf_protect, name="dispatch")
+class LoginOTPView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_otp"
+
+    def post(self, request):
+        serializer = OTPRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        mobile = serializer.validated_data["mobile"]
+        if User.objects.filter(mobile=mobile, is_active=True).exists():
+            try:
+                issue_otp(mobile, OTPChallenge.Purpose.LOGIN)
+            except ImproperlyConfigured:
+                return Response({"detail": "سرویس ارسال پیامک پیکربندی نشده است."}, status=503)
+        return Response({"detail": "اگر حساب فعالی با این شماره وجود داشته باشد، کد ارسال می‌شود."}, status=202)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LoginOTPVerifyView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_verify"
+
+    def post(self, request):
+        serializer = OTPVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = User.objects.filter(mobile=data["mobile"], is_active=True).first()
+        if not user:
+            return Response({"detail": "کد تأیید نامعتبر یا منقضی شده است."}, status=400)
+        consume_otp(data["mobile"], OTPChallenge.Purpose.LOGIN, data["code"])
+        if not user.mobile_verified_at:
+            user.mobile_verified_at = timezone.now()
+            user.save(update_fields=["mobile_verified_at"])
+        login(request, user)
+        return Response(CurrentUserSerializer(user).data)
+
 @method_decorator(csrf_protect, name="dispatch")
 class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
