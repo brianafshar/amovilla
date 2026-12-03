@@ -54,7 +54,7 @@ class Property(models.Model):
             models.CheckConstraint(condition=Q(longitude__isnull=True) | Q(longitude__gte=-180, longitude__lte=180), name="property_longitude_valid"),
             models.CheckConstraint(condition=Q(minimum_nights__isnull=True) | Q(minimum_nights__gte=1), name="property_minimum_nights_positive"),
         ]
-        indexes = [models.Index(fields=["section_type","status","city"]), models.Index(fields=["is_featured","status"])]
+        indexes = [models.Index(fields=["section_type","status","city"], name="prop_section_status_city_idx"), models.Index(fields=["is_featured","status"], name="prop_featured_status_idx")]
     def __str__(self):
         return self.title
 
