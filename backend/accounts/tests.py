@@ -84,6 +84,17 @@ class AccountAuthTests(TestCase):
         with self.assertRaises(Exception):
             consume_otp(challenge.mobile, challenge.purpose, "123456")
 
+    def test_login_with_otp_creates_session(self):
+        OTPChallenge.objects.create(
+            mobile="09123456789", purpose=OTPChallenge.Purpose.LOGIN,
+            code_hash=make_password("123456"), expires_at=timezone.now() + timedelta(minutes=3),
+        )
+        response = self.client.post("/api/v1/auth/login/otp/verify/", {
+            "mobile": "09123456789", "code": "123456",
+        }, format="json", **self.csrf_headers())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/auth/me/").status_code, 200)
+
     def test_login_requires_csrf_token(self):
         client = APIClient(enforce_csrf_checks=True)
         response = client.post("/api/v1/auth/login/", {
