@@ -26,7 +26,8 @@ class UserManager(BaseUserManager):
 
     @staticmethod
     def normalize_mobile(value):
-        value = "".join(str(value).strip().split())
+        digits = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+        value = "".join(str(value).translate(digits).strip().split())
         if value.startswith("+98"):
             value = "0" + value[3:]
         elif value.startswith("0098"):
