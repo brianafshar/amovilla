@@ -6,6 +6,9 @@ from django.db import models
 from django.utils import timezone
 from .managers import UserManager
 
+def otp_expiry():
+    return timezone.now() + timedelta(minutes=3)
+
 class User(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     mobile = models.CharField(max_length=16, unique=True, db_index=True)
@@ -36,7 +39,7 @@ class OTPChallenge(models.Model):
     mobile = models.CharField(max_length=16, db_index=True)
     code_hash = models.CharField(max_length=128)
     purpose = models.CharField(max_length=20, choices=Purpose.choices)
-    expires_at = models.DateTimeField(default=lambda: timezone.now() + timedelta(minutes=3))
+    expires_at = models.DateTimeField(default=otp_expiry)
     attempts = models.PositiveSmallIntegerField(default=0)
     consumed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

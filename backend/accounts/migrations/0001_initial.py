@@ -1,9 +1,9 @@
 import uuid
 import django.utils.timezone
+import accounts.managers
+import accounts.models
 from django.db import migrations, models
 import django.db.models.deletion
-import django.contrib.auth.models
-import django.contrib.auth.validators
 
 class Migration(migrations.Migration):
     initial = True
@@ -23,11 +23,11 @@ class Migration(migrations.Migration):
                 ("is_staff",models.BooleanField(default=False)),
                 ("is_active",models.BooleanField(default=True)),
                 ("date_joined",models.DateTimeField(default=django.utils.timezone.now)),
-                ("groups",models.ManyToManyField(blank=True,help_text="The groups this user belongs to. A user will get all permissions granted to each of their groups.",related_name="user_set",related_query_name="user",to="auth.group",verbose_name="groups")),
-                ("user_permissions",models.ManyToManyField(blank=True,help_text="Specific permissions for this user.",related_name="user_set",related_query_name="user",to="auth.permission",verbose_name="user permissions")),
+                ("groups",models.ManyToManyField(blank=True,related_name="user_set",related_query_name="user",to="auth.group",verbose_name="groups")),
+                ("user_permissions",models.ManyToManyField(blank=True,related_name="user_set",related_query_name="user",to="auth.permission",verbose_name="user permissions")),
             ],
             options={"ordering":["-date_joined"]},
-            managers=[("objects",django.contrib.auth.models.UserManager())],
+            managers=[("objects",accounts.managers.UserManager())],
         ),
         migrations.CreateModel(
             name="OTPChallenge",
@@ -36,7 +36,7 @@ class Migration(migrations.Migration):
                 ("mobile",models.CharField(max_length=16,db_index=True)),
                 ("code_hash",models.CharField(max_length=128)),
                 ("purpose",models.CharField(max_length=20,choices=[("login","ورود"),("register","ثبت‌نام"),("reset_password","بازیابی رمز"),("change_mobile","تغییر شماره")])),
-                ("expires_at",models.DateTimeField(default=django.utils.timezone.now)),
+                ("expires_at",models.DateTimeField(default=accounts.models.otp_expiry)),
                 ("attempts",models.PositiveSmallIntegerField(default=0)),
                 ("consumed_at",models.DateTimeField(blank=True,null=True)),
                 ("created_at",models.DateTimeField(auto_now_add=True)),
