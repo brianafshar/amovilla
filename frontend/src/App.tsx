@@ -79,7 +79,7 @@ export default function App() {
         if (result.status === "fulfilled") next[sections[index].key] = listOf(result.value).slice(0, 6);
       });
       setProperties(next);
-      if (results[3].status === "fulfilled") setCities(listOf(results[3].value));
+      if (results[3].status === "fulfilled") {\n        const cityResult = results[3] as PromiseFulfilledResult<ApiList<City>>;\n        setCities(listOf(cityResult.value));\n      }
       setApiUnavailable(results.every((result) => result.status === "rejected"));
       setLoading(false);
     });
