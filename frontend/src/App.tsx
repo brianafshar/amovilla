@@ -76,7 +76,7 @@ export default function App() {
       if (!mounted) return;
       const next: Record<Section, Property[]> = { short_stay: [], rent: [], sale: [] };
       results.slice(0, 3).forEach((result, index) => {
-        if (result.status === "fulfilled") next[sections[index].key] = listOf(result.value).slice(0, 6);
+        if (result.status === "fulfilled") next[sections[index].key] = listOf(result.value as ApiList<Property>).slice(0, 6);
       });
       setProperties(next);
       if (results[3].status === "fulfilled") {
