@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import AccountPage from "./pages/AccountPage";
+import { SectionLandingPage, SearchResultsPage } from "./pages/CatalogPages";
 import { ArrowLeft, ArrowUpLeft, BedDouble, Building2, Check, ChevronDown, ChevronLeft, Compass, Heart, House, MapPin, Menu, Search, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { api } from "./lib/api";
 
@@ -56,7 +58,7 @@ function PropertyCard({ property }: { property: Property }) {
 function Heading({ eyebrow, title, description, href }: { eyebrow: string; title: string; description: string; href?: string }) {
   return <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-[11px] font-extrabold tracking-wider text-[#71834f]">{eyebrow}</p><h2 className="text-2xl font-black md:text-3xl">{title}</h2><p className="mt-2 text-sm leading-7 text-[#777a72]">{description}</p></div>{href && <Link to={href} className="inline-flex items-center gap-2 rounded-full border border-[#dedfd8] px-4 py-2.5 text-xs font-bold hover:bg-[#eaf9c4]">مشاهده همه <ChevronLeft size={15}/></Link>}</div>;
 }
-export default function App() {
+function HomePage() {
   const navigate = useNavigate();
   const [properties, setProperties] = useState<Record<Section, Property[]>>({ short_stay: [], rent: [], sale: [] });
   const [cities, setCities] = useState<City[]>([]);
@@ -155,4 +157,18 @@ export default function App() {
       <div><h3 className="text-sm font-extrabold">همراه عموویلا</h3><div className="mt-4 flex flex-col gap-3 text-xs text-[#777a72]"><Link to="/account">حساب کاربری</Link><a href="#about">درباره ما</a><a href="#destinations">مقصدها</a></div></div>
     </div><div className="border-t border-[#eee] py-5 text-center text-[11px] text-[#999b94]">© {new Date().getFullYear()} عموویلا · تمامی حقوق محفوظ است.</div></footer>
   </main>;
+}
+
+export default function App() {
+  return <Routes>
+    <Route path="/" element={<HomePage />} />
+    <Route path="/account" element={<AccountPage />} />
+    <Route path="/short-stay/" element={<SectionLandingPage section="short_stay" />} />
+    <Route path="/rent/" element={<SectionLandingPage section="rent" />} />
+    <Route path="/buy/" element={<SectionLandingPage section="sale" />} />
+    <Route path="/short-stay/search/" element={<SearchResultsPage section="short_stay" />} />
+    <Route path="/rent/search/" element={<SearchResultsPage section="rent" />} />
+    <Route path="/buy/search/" element={<SearchResultsPage section="sale" />} />
+    <Route path="*" element={<HomePage />} />
+  </Routes>;
 }
