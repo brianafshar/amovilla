@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
-from .views import BookingViewSet
+from django.urls import path
+from .views import BookingViewSet, ViewingRequestCreateView
 router = DefaultRouter()
 router.register("", BookingViewSet, basename="booking")
-urlpatterns = router.urls
+urlpatterns = [path("viewing-requests/", ViewingRequestCreateView.as_view(), name="viewing-request-create")] + router.urls

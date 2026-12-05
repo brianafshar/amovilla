@@ -2,9 +2,18 @@ from rest_framework import serializers
 from .models import Property, PropertyMedia, PropertyAttributeValue
 
 class PropertyMediaSerializer(serializers.ModelSerializer):
+    media_url = serializers.SerializerMethodField()
+
     class Meta:
         model = PropertyMedia
         fields = ["id","media_type","media_url","alt_text","title","is_cover","sort_order"]
+
+    def get_media_url(self, obj):
+        # Uploaded file (absolute URL) wins; otherwise the external link.
+        if obj.file:
+            request = self.context.get("request")
+            return request.build_absolute_uri(obj.file.url) if request else obj.file.url
+        return obj.media_url
 
 class PropertyAttributeValueSerializer(serializers.ModelSerializer):
     key = serializers.CharField(source="definition.key", read_only=True)

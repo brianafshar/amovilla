@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Booking, Payment
+from .models import Booking, Payment, ViewingRequest
 
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
@@ -11,3 +11,10 @@ class BookingAdmin(admin.ModelAdmin):
 class PaymentAdmin(admin.ModelAdmin):
     list_display = ("id","booking","amount","status","gateway","created_at")
     list_filter = ("status","gateway")
+
+
+@admin.register(ViewingRequest)
+class ViewingRequestAdmin(admin.ModelAdmin):
+    list_display = ("id", "property", "first_name", "last_name", "phone", "status", "scheduled_at", "created_at")
+    list_filter = ("status",)
+    search_fields = ("first_name", "last_name", "phone", "property__title")

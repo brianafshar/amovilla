@@ -3,7 +3,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from .models import Booking
-from .serializers import BookingSerializer
+from rest_framework import generics
+from rest_framework.permissions import AllowAny
+from rest_framework.throttling import ScopedRateThrottle
+from .serializers import BookingSerializer, ViewingRequestCreateSerializer
 
 class BookingViewSet(viewsets.ModelViewSet):
     serializer_class = BookingSerializer
@@ -22,3 +25,15 @@ class BookingViewSet(viewsets.ModelViewSet):
         if booking.status != Booking.Status.PENDING_PAYMENT:
             return Response({"detail":"این رزرو در وضعیت قابل پرداخت نیست."},status=status.HTTP_409_CONFLICT)
         return Response({"detail":"درگاه پرداخت هنوز انتخاب و پیکربندی نشده است."},status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class ViewingRequestCreateView(generics.CreateAPIView):
+    """Rent/sale properties only have viewing requests (no payment). Open to visitors; throttled."""
+    serializer_class = ViewingRequestCreateSerializer
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "viewing_request"
+
+    def perform_create(self, serializer):
+        user = self.request.user if self.request.user.is_authenticated else None
+        serializer.save(customer=user)
