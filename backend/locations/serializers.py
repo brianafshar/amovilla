@@ -18,7 +18,7 @@ class CitySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = City
-        fields = ["id","name","slug","province","cover_image_url","description"]
+        fields = ["id","name","slug","province","cover_image_url","description","show_on_home"]
 
 class AreaSerializer(serializers.ModelSerializer):
     city_name = serializers.CharField(source="city.name", read_only=True)

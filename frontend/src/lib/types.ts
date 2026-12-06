@@ -9,7 +9,10 @@ export type Property = {
   base_price_per_night: number | null; monthly_rent_amount: number | null; deposit_amount: number | null; sale_price: number | null;
   published_at?: string | null; is_featured?: boolean;
 };
-export type City = { id: number; name: string; slug: string; cover_image_url?: string | null; description?: string };
+export type City = { id: number; name: string; slug: string; cover_image_url?: string | null; description?: string; show_on_home?: boolean };
+export type HomeSlide = { id: number; image_url: string; title: string; description: string; target_url: string };
+export type HomeSection = { id: number; section_type: "latest_properties" | "featured_properties" | "popular_destinations" | "section_entries" | "about" | "cta"; title: string; subtitle: string; configuration: { limit?: number; section?: string; button_label?: string; button_url?: string }; see_all_url: string };
+export type HomeContent = { slides: HomeSlide[]; sections: HomeSection[] };
 export type PropertyType = { id: number; name: string; slug: string; applicable_sections: string[] };
 export type ApiList<T> = T[] | { results: T[] };
 

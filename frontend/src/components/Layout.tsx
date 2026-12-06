@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowUpLeft, House, Menu, X } from "lucide-react";
+import { ArrowUpLeft, House, LayoutDashboard, Menu, X } from "lucide-react";
+import { api, type CurrentUser } from "../lib/api";
 import { SECTIONS } from "../lib/types";
 
 export function Logo({ light = false }: { light?: boolean }) {
@@ -15,7 +16,10 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
+  const [isStaff, setIsStaff] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  // Staff get a shortcut to the admin panel; visitors just get a silent 403 here.
+  useEffect(() => { api<CurrentUser>("/auth/me/").then((u) => setIsStaff(!!u.is_staff)).catch(() => undefined); }, []);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 12);
     f(); window.addEventListener("scroll", f, { passive: true });
@@ -33,6 +37,7 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
           <a href="/#destinations" className="rounded-full px-4 py-2 text-[13px] font-medium text-ink-soft transition hover:bg-surface-alt">مقصدها</a>
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
+          {isStaff && <Link to="/admin" className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-white hover:bg-ink-soft"><LayoutDashboard size={15} />پنل مدیریت</Link>}
           <Link to="/account" className="rounded-full px-4 py-2.5 text-[13px] font-medium hover:bg-surface-alt">ورود / ثبت‌نام</Link>
           <Link to="/short-stay/" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[13px] font-semibold transition hover:bg-primary-hover">رزرو اقامتگاه <ArrowUpLeft size={15} /></Link>
         </div>
@@ -42,6 +47,7 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
       </div>
       {open && <nav className="mt-2 flex flex-col rounded-[24px] bg-surface p-2 shadow-float lg:hidden" aria-label="منوی موبایل">
         {SECTIONS.map((s) => <Link key={s.key} to={s.path} className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-medium hover:bg-surface-alt"><s.icon size={18} />{s.title}</Link>)}
+        {isStaff && <Link to="/admin" className="flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-medium hover:bg-surface-alt"><LayoutDashboard size={18} />پنل مدیریت</Link>}
         <Link to="/account" className="rounded-2xl px-4 py-3.5 text-sm font-medium hover:bg-surface-alt">ورود / ثبت‌نام</Link>
       </nav>}
      </div>

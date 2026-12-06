@@ -72,6 +72,7 @@ export default function AccountPage() {
         <p><span className="text-[#7a7a7a]">ایمیل: </span><b>{user.email || "ثبت نشده"}</b></p>
         <p className="flex items-center gap-2 text-emerald-800"><ShieldCheck size={17}/> شماره موبایل تأیید شده است</p>
       </div>
+      {user.is_staff && <Link to="/admin" className="mt-6 me-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#111] px-6 text-sm font-semibold text-white">ورود به پنل مدیریت <ArrowLeft size={16}/></Link>}
       <button onClick={signOut} disabled={busy} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full border border-[#e6e6e6] px-6 text-sm font-semibold"><LogOut size={17}/> خروج از حساب</button>
       {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
       {notice && <p className="mt-4 text-sm text-emerald-800">{notice}</p>}
