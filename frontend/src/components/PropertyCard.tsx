@@ -26,7 +26,7 @@ export default function PropertyCard({ property, showSection = false }: { proper
         <button type="button" aria-label={fav ? "حذف از علاقه‌مندی‌ها" : "افزودن به علاقه‌مندی‌ها"} aria-pressed={fav}
           onClick={(e) => { e.preventDefault(); setFav(!fav); }}
           className="absolute start-3 top-3 grid size-10 place-items-center rounded-full bg-white/90 backdrop-blur transition hover:bg-white">
-          <Heart size={17} className={fav ? "fill-danger text-danger" : ""} />
+          <Heart size={17} className={fav ? "animate-pop fill-danger text-danger" : ""} />
         </button>
         {showSection && <span className="absolute bottom-3 end-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-medium">{cfg.title}</span>}
         <span className="absolute bottom-3 start-3 grid size-10 place-items-center rounded-full bg-white transition group-hover:bg-primary"><ArrowUpLeft size={18} /></span>

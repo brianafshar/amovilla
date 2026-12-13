@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Check, Home, MapPin, Minus, Plus, Search, Tag, Users, X } from "lucide-react";
 import DateRangePicker, { type Range } from "./DateRangePicker";
 import { diffNights, formatFa } from "../lib/dates";
+import { setDocked } from "../lib/searchDock";
 import { asciiDigits, faNum } from "../lib/format";
 import { sectionOf, type City, type PropertyType, type Section } from "../lib/types";
 
@@ -17,10 +18,12 @@ const POP = "absolute z-50 rounded-xl2 border border-line bg-surface p-4 shadow-
  * Terra pill search bar. Short-stay: destination · check-in · check-out · guests.
  * Rent / sale: destination · property type · budget.  Produces the same URLSearchParams the catalog pages read.
  */
-export default function SearchBar({ section, cities, types, initial, onSubmit, className = "", dropUp = false }: {
+export default function SearchBar({ section, cities, types, initial, onSubmit, className = "", dropUp = false, dock = false }: {
   section: Section; cities: City[]; types: PropertyType[]; initial?: URLSearchParams; onSubmit: (p: URLSearchParams) => void; className?: string;
   /** open popovers above the bar (use when the bar sits at the bottom of a hero) */
   dropUp?: boolean;
+  /** hero bar: when it scrolls out of view the navbar shows a compact search pill, which re-opens this bar */
+  dock?: boolean;
 }) {
   const POPC = `${POP} ${dropUp ? "bottom-full mb-3" : "top-full mt-3"}`;
   const cfg = sectionOf(section);
@@ -38,6 +41,15 @@ export default function SearchBar({ section, cities, types, initial, onSubmit, c
   const [query, setQuery] = useState(cityName || initial?.get("search") || "");
 
   useEffect(() => { setRecent(readRecent()); }, []);
+  useEffect(() => {
+    if (!dock || !root.current || typeof IntersectionObserver === "undefined") return;
+    const el = root.current;
+    const io = new IntersectionObserver(([e]) => setDocked(!e.isIntersecting && e.boundingClientRect.bottom < 90), { rootMargin: "-80px 0px 0px 0px" });
+    io.observe(el);
+    const open = () => window.setTimeout(() => { setPanel("dest"); el.querySelector<HTMLInputElement>("#sb-dest")?.focus({ preventScroll: true }); }, 450);
+    window.addEventListener("amv:open-search", open);
+    return () => { io.disconnect(); window.removeEventListener("amv:open-search", open); setDocked(false); };
+  }, [dock]);
   useEffect(() => { if (cityName) setQuery(cityName); }, [cityName]);
   useEffect(() => {
     const down = (e: MouseEvent) => { if (root.current && !root.current.contains(e.target as Node)) setPanel(null); };

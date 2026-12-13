@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowUpLeft, House, LayoutDashboard, Menu, X } from "lucide-react";
+import { ArrowUpLeft, House, LayoutDashboard, Menu, Search, X } from "lucide-react";
+import { openSearch, useDocked } from "../lib/searchDock";
 import { api, type CurrentUser } from "../lib/api";
 import { SECTIONS } from "../lib/types";
 
@@ -17,6 +18,7 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const [isStaff, setIsStaff] = useState(false);
+  const docked = useDocked();
   useEffect(() => setOpen(false), [pathname]);
   // Staff get a shortcut to the admin panel; visitors just get a silent 403 here.
   useEffect(() => { api<CurrentUser>("/auth/me/").then((u) => setIsStaff(!!u.is_staff)).catch(() => undefined); }, []);
@@ -31,11 +33,20 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
      <div className="mx-auto max-w-[1280px] px-3 pt-3 md:px-6 md:pt-4">
       <div className={`flex h-14 items-center justify-between rounded-full bg-surface px-3 pe-3 ps-5 transition-shadow md:h-[60px] ${scrolled ? "shadow-float" : ""}`}>
         <Logo />
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="ناوبری اصلی">
-          <NavLink to="/" end className={link}>خانه</NavLink>
-          {SECTIONS.map((s) => <NavLink key={s.key} to={s.path} className={link}>{s.title}</NavLink>)}
-          <a href="/#destinations" className="rounded-full px-4 py-2 text-[13px] font-medium text-ink-soft transition hover:bg-surface-alt">مقصدها</a>
-        </nav>
+        {/* centre slot: nav links <-> compact search pill (crossfade when the hero search bar scrolls away) */}
+        <div className="grid min-w-0 flex-1 place-items-center px-2">
+          <nav className={`hidden items-center gap-1 [grid-area:1/1] lg:flex transition-all duration-300 ${docked ? "pointer-events-none -translate-y-2 opacity-0" : ""}`} aria-label="ناوبری اصلی" aria-hidden={docked}>
+            <NavLink to="/" end className={link}>خانه</NavLink>
+            {SECTIONS.map((s) => <NavLink key={s.key} to={s.path} className={link}>{s.title}</NavLink>)}
+            <a href="/#destinations" className="rounded-full px-4 py-2 text-[13px] font-medium text-ink-soft transition hover:bg-surface-alt">مقصدها</a>
+          </nav>
+          {docked && <button type="button" onClick={openSearch} aria-label="باز کردن جست‌وجو" className="flex h-11 max-w-full animate-pillIn items-center gap-1 rounded-full border border-line bg-white py-1 pe-1 ps-2 shadow-float transition hover:shadow-md [grid-area:1/1]">
+            <span className="px-3 text-[13px] font-medium sm:px-4">مقصد</span>
+            <span className="hidden h-5 w-px bg-line sm:block" /><span className="hidden px-4 text-[13px] text-ink-soft sm:block">تاریخ</span>
+            <span className="hidden h-5 w-px bg-line md:block" /><span className="hidden px-4 text-[13px] text-ink-soft md:block">تعداد نفرات</span>
+            <span className="grid size-9 place-items-center rounded-full bg-primary"><Search size={16} /></span>
+          </button>}
+        </div>
         <div className="hidden items-center gap-2 lg:flex">
           {isStaff && <Link to="/admin" className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-white hover:bg-ink-soft"><LayoutDashboard size={15} />پنل مدیریت</Link>}
           <Link to="/account" className="rounded-full px-4 py-2.5 text-[13px] font-medium hover:bg-surface-alt">ورود / ثبت‌نام</Link>

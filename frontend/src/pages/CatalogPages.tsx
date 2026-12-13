@@ -8,6 +8,7 @@ import { diffNights, formatFa } from "../lib/dates";
 import { Eyebrow, Page } from "../components/Layout";
 import SearchBar from "../components/SearchBar";
 import PropertyCard, { CardSkeleton } from "../components/PropertyCard";
+import { Carousel, Reveal, useParallax } from "../components/motion";
 
 export type { Section };
 const HERO_PHOTO: Record<Section, string> = { short_stay: "/photos/forest/01-openverse-599af4d9.jpg", rent: "/photos/city/01-openverse-c6b1bca4.jpg", sale: "/photos/city/03-openverse-26ce0740.jpg" };
@@ -47,6 +48,7 @@ export function SectionLandingPage({ section }: { section: Section }) {
     return () => { alive = false; };
   }, [section]);
   const featured = items.filter((p) => p.is_featured);
+  const parallax = useParallax(0.2);
   const go = (p: URLSearchParams) => navigate(cfg.searchPath + (p.toString() ? "?" + p.toString() : ""));
 
   return (
@@ -55,38 +57,38 @@ export function SectionLandingPage({ section }: { section: Section }) {
         <section className="pt-3 md:pt-4">
           <div className="relative z-20 isolate flex min-h-[560px] flex-col justify-end rounded-xl2 bg-ink md:min-h-[600px]">
             <div className="absolute inset-0 -z-10 overflow-hidden rounded-xl2" aria-hidden>
-              <img src={HERO_PHOTO[section]} alt="" fetchPriority="high" className="size-full object-cover" />
+              <div ref={parallax} className="absolute inset-0 will-change-transform"><img src={HERO_PHOTO[section]} alt="" fetchPriority="high" className="size-full object-cover" /></div>
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30" />
             </div>
             <div className="px-5 pb-6 pt-28 text-white md:px-12 md:pb-12 md:pt-36">
               <div className="mb-5 flex flex-wrap gap-2">{HIGHLIGHTS[section].map((h) => <span key={h} className="rounded-full bg-white/15 px-4 py-1.5 text-[12px] backdrop-blur">{h}</span>)}</div>
               <h1 className="max-w-2xl text-[2.2rem] font-semibold leading-[1.4] md:text-[3.6rem]">{cfg.title}<span className="text-primary">.</span></h1>
               <p className="mt-3 max-w-xl text-sm leading-8 text-white/85">{cfg.description}</p>
-              <SearchBar section={section} cities={cities} types={types} onSubmit={go} dropUp className="mt-8 text-ink" />
+              <SearchBar section={section} cities={cities} types={types} onSubmit={go} dropUp dock className="mt-8 text-ink" />
             </div>
           </div>
         </section>
 
-        {types.length > 0 && <section className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
+        {types.length > 0 && <Reveal as="section" className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
           <Eyebrow label="دسته‌بندی" n={1} /><h2 className="mt-3 text-[1.65rem] font-semibold md:text-[2rem]">بر اساس نوع ملک</h2>
           <div className="mt-6 flex flex-wrap gap-2">{types.map((t) => <button key={t.id} onClick={() => go(new URLSearchParams({ property_type: t.slug }))}
             className="min-h-11 rounded-full border border-line bg-surface-alt px-5 text-[13px] font-medium transition hover:border-ink hover:bg-primary">{t.name}</button>)}</div>
-        </section>}
+        </Reveal>}
 
-        {featured.length > 0 && <section className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
+        {featured.length > 0 && <Reveal as="section" className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
           <Eyebrow label="ویژه" n={2} /><h2 className="mb-8 mt-3 text-[1.65rem] font-semibold md:text-[2rem]">انتخاب‌های ویژه</h2>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4">{featured.slice(0, 4).map((p) => <PropertyCard key={p.id} property={p} />)}</div>
-        </section>}
+          <Carousel label="انتخاب‌های ویژه">{featured.slice(0, 8).map((p) => <PropertyCard key={p.id} property={p} />)}</Carousel>
+        </Reveal>}
 
-        <section className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
+        <Reveal as="section" className="mt-4 rounded-xl2 bg-surface p-6 md:mt-5 md:p-12">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div><Eyebrow label="تازه‌ها" n={featured.length ? 3 : 2} /><h2 className="mt-3 text-[1.65rem] font-semibold md:text-[2rem]">تازه‌ترین {cfg.title}</h2><p className="mt-2 text-sm text-muted">ملک‌های فعال و منتشرشده در این بخش</p></div>
             <Link to={cfg.searchPath} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-[13px] font-medium hover:bg-surface-alt">مشاهده همه <ChevronLeft size={15} /></Link>
           </div>
           {loading ? <CardSkeleton n={8} /> : items.length
-            ? <div className="grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4">{items.slice(0, 8).map((p) => <PropertyCard key={p.id} property={p} />)}</div>
+            ? <Carousel label={`تازه‌ترین ${cfg.title}`}>{items.slice(0, 12).map((p) => <PropertyCard key={p.id} property={p} />)}</Carousel>
             : <Empty title="در حال حاضر ملکی در این بخش منتشر نشده است." text="با انتشار ملک توسط ادمین، این قسمت پر می‌شود." />}
-        </section>
+        </Reveal>
 
         <section className="mt-4 md:mt-5">
           <div className="flex flex-col items-start justify-between gap-6 rounded-xl2 bg-ink p-8 text-white md:flex-row md:items-center md:p-12">
