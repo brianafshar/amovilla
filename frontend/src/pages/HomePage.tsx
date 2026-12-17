@@ -12,6 +12,7 @@ import { Carousel, CountUp, FloatingShapes, Reveal, Tilt, useParallax } from "..
 
 const HERO = "/photos/hero/01-openverse-236348f6.jpg";
 const SECTION_PHOTO: Record<Section, string> = { short_stay: "/photos/forest/01-openverse-599af4d9.jpg", rent: "/photos/city/01-openverse-c6b1bca4.jpg", sale: "/photos/city/03-openverse-26ce0740.jpg" };
+const FALLBACK_HEROES = [HERO, "/photos/hero/03-openverse-f6f6acd0.webp"];
 const CITY_PHOTOS = ["/photos/sea/01-openverse-7a5b6ded.jpg", "/photos/forest/01-openverse-599af4d9.jpg", "/photos/city/01-openverse-c6b1bca4.jpg", "/photos/city/03-openverse-26ce0740.jpg"];
 // Used until the admin defines sections, and whenever the content API is unreachable.
 const DEFAULT_SECTIONS: HomeSection[] = [
@@ -83,7 +84,7 @@ function useSlider(n: number) {
   const reduced = useRef(typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   useEffect(() => {
     if (n < 2 || paused || reduced.current) return;
-    const t = setInterval(() => setI((x) => (x + 1) % n), 6500);
+    const t = setInterval(() => setI((x) => (x + 1) % n), 3000);
     return () => clearInterval(t);
   }, [n, paused]);
   useEffect(() => { if (i >= n) setI(0); }, [n, i]);
@@ -92,23 +93,24 @@ function useSlider(n: number) {
 type Slider = ReturnType<typeof useSlider>;
 
 function HeroBackdrop({ slides, slider }: { slides: HomeSlide[]; slider: Slider }) {
-  if (!slides.length) return <img src={HERO} alt="" fetchPriority="high" className="size-full animate-[heroZoom_24s_ease-out_forwards] object-cover" />;
-  return <>{slides.map((s, k) => <img key={s.id} src={s.image_url} alt="" loading={k === 0 ? "eager" : "lazy"} className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${k === slider.i ? "opacity-100" : "opacity-0"}`} />)}</>;
+  // Admin slides win; the bundled photos are only used until the first slide is uploaded.
+  const images = slides.length ? slides.map((x) => x.image_url) : FALLBACK_HEROES;
+  return <>{images.map((src, k) => <img key={src} src={src} alt="" fetchPriority={k === 0 ? "high" : "low"} className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${k === slider.i % images.length ? "opacity-100" : "opacity-0"}`} />)}</>;
 }
 
 /** Caption + prev/pause/next/dots. Pauses on hover/focus and (via the hook) for prefers-reduced-motion. */
 function HeroControls({ slides, slider }: { slides: HomeSlide[]; slider: Slider }) {
   const { i, setI, paused, setPaused, n } = slider;
-  if (!n) return null;
+  if (!slides.length) return null;
   const cur = slides[i];
   return (
     <div className="absolute inset-x-0 top-[88px] z-10 flex items-start justify-between gap-3 px-5 md:top-[104px] md:px-12" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="max-w-sm rounded-lg2 bg-black/35 p-4 text-white backdrop-blur" aria-live="polite">
+      <div className="hidden max-w-sm rounded-lg2 md:block bg-black/35 p-4 text-white backdrop-blur" aria-live="polite">
         {cur.title && <p className="text-[15px] font-semibold">{cur.title}</p>}
         {cur.description && <p className="mt-1 text-[12px] leading-6 text-white/85">{cur.description}</p>}
         {cur.target_url && <Anchor to={cur.target_url} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-semibold text-ink">مشاهده <ArrowUpLeft size={14} /></Anchor>}
       </div>
-      {n > 1 && <div className="flex items-center gap-1.5 rounded-full bg-black/35 p-1.5 text-white backdrop-blur" role="group" aria-label="کنترل اسلایدر">
+      {n > 1 && <div className="ms-auto flex items-center gap-1.5 rounded-full bg-black/35 p-1.5 text-white backdrop-blur" role="group" aria-label="کنترل اسلایدر">
         <button aria-label="اسلاید قبلی" onClick={() => setI((i - 1 + n) % n)} className="grid size-9 place-items-center rounded-full hover:bg-white/20"><ChevronRight size={17} /></button>
         <button aria-label={paused ? "ادامهٔ پخش خودکار" : "توقف پخش خودکار"} onClick={() => setPaused(!paused)} className="grid size-9 place-items-center rounded-full hover:bg-white/20">{paused ? <Play size={15} /> : <Pause size={15} />}</button>
         <span className="flex gap-1 px-1">{slides.map((s, k) => <button key={s.id} aria-label={`اسلاید ${faNum(k + 1)}`} aria-current={k === i} onClick={() => setI(k)} className={`h-2 rounded-full transition-all ${k === i ? "w-5 bg-primary" : "w-2 bg-white/60"}`} />)}</span>
@@ -128,7 +130,7 @@ export default function HomePage() {
   const [content, setContent] = useState<HomeContent>({ slides: [], sections: [] });
   const [loading, setLoading] = useState(true);
   const [down, setDown] = useState(false);
-  const slider = useSlider(content.slides.length);
+  const slider = useSlider(content.slides.length || FALLBACK_HEROES.length);
   const parallax = useParallax(0.22);
 
   useEffect(() => {
@@ -248,9 +250,9 @@ export default function HomePage() {
   return (
     <Page overHero>
       <main className="mx-auto max-w-[1280px] px-3 md:px-6">
-        <section className="pt-3 md:pt-4">
-          <div className="relative z-20 isolate flex min-h-[640px] flex-col justify-end rounded-xl2 bg-ink md:min-h-[720px]">
-            <div className="absolute inset-0 -z-10 overflow-hidden rounded-xl2">
+        <section className="-mx-3 md:mx-0 md:pt-4">
+          <div className="relative z-20 isolate flex min-h-[100svh] flex-col justify-end bg-ink md:min-h-[720px] md:rounded-xl2">
+            <div className="absolute inset-0 -z-10 overflow-hidden md:rounded-xl2">
               <div ref={parallax} className="absolute inset-0 will-change-transform"><HeroBackdrop slides={content.slides} slider={slider} /></div>
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/25" />
             </div>

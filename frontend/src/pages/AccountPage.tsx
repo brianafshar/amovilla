@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, KeyRound, LoaderCircle, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { api, ApiError, CurrentUser, initializeCsrf } from "../lib/api";
 
@@ -8,6 +8,8 @@ const fieldClass = "w-full rounded-2xl border border-[#e6e6e6] bg-white px-4 py-
 const primaryClass = "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c8f26b] px-6 py-3 text-sm font-bold text-[#111] transition hover:bg-[#b9e656] disabled:cursor-not-allowed disabled:opacity-60";
 
 export default function AccountPage() {
+  const [params] = useSearchParams();
+  const hostNotice = params.get("host") && <p role="status" className="mb-6 rounded-2xl bg-[#eaf9c4] p-4 text-sm font-semibold leading-7">نقش میزبان به‌زودی به سایت اضافه می‌شود. فعلاً برای میزبانی، اطلاعات خود را برای ادمین ارسال کنید.</p>;
   const [mode, setMode] = useState<Mode>("login");
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
@@ -65,6 +67,7 @@ export default function AccountPage() {
 
   if (user) return <main className="min-h-screen bg-[#efefef] px-4 py-12" dir="rtl">
     <section className="mx-auto max-w-2xl rounded-[2rem] bg-white p-7 md:p-10">
+      {hostNotice}
       <div className="mb-8 flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-[#eaf9c4]"><UserRound/></span><div><p className="text-xs text-[#7a7a7a]">حساب کاربری</p><h1 className="text-2xl font-black">خوش آمدی {user.first_name || "به عموویلا"}</h1></div></div>
       <div className="space-y-4 rounded-2xl bg-[#f6f6f6] p-5 text-sm">
         <p><span className="text-[#7a7a7a]">شماره موبایل: </span><b dir="ltr">{user.mobile}</b></p>
@@ -88,6 +91,7 @@ export default function AccountPage() {
       </aside>
       <section className="p-6 md:p-12">
         <Link to="/" className="mb-8 inline-flex items-center gap-2 text-sm text-[#7a7a7a]"><ArrowLeft size={16}/> بازگشت به صفحه اصلی</Link>
+        {hostNotice}
         <div className="mb-8"><span className="mb-4 grid size-12 place-items-center rounded-2xl bg-[#f6f6f6]"><KeyRound/></span><h2 className="text-2xl font-black">{mode === "verify" ? "تأیید شماره موبایل" : mode === "otp-login-verify" ? "تأیید کد ورود" : mode === "otp-login" ? "ورود با کد یکبارمصرف" : mode === "register" ? "ساخت حساب کاربری" : "ورود به عموویلا"}</h2><p className="mt-2 text-sm leading-7 text-[#7a7a7a]">{mode === "verify" ? "کد شش‌رقمی ارسال‌شده را وارد کن و ثبت‌نام را کامل کن." : mode === "otp-login-verify" ? "کد شش‌رقمی ارسال‌شده را وارد کن تا وارد حساب شوی." : "برای ادامه، اطلاعات حساب خود را وارد کن."}</p></div>
         {!["verify", "otp-login", "otp-login-verify"].includes(mode) && <div className="mb-6 grid grid-cols-2 rounded-full bg-[#f6f6f6] p-1">
           <button onClick={() => switchMode("login")} className={`rounded-full py-3 text-sm font-semibold ${mode === "login" ? "bg-white shadow-sm" : "text-[#7a7a7a]"}`}>ورود</button>
