@@ -71,7 +71,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("id", "mobile", "first_name", "last_name", "email", "mobile_verified_at", "profile")
+        fields = ("id", "mobile", "first_name", "last_name", "email", "mobile_verified_at", "is_staff", "profile")
         read_only_fields = fields
 
     def get_profile(self, obj):

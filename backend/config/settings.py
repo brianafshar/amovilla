@@ -9,7 +9,7 @@ ALLOWED_HOSTS = [x.strip() for x in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "corsheaders", "rest_framework", "accounts", "locations", "catalog", "properties", "bookings",
+    "corsheaders", "rest_framework", "accounts", "locations", "catalog", "properties", "bookings", "content", "adminpanel",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "corsheaders.middleware.CorsMiddleware",
@@ -46,6 +46,12 @@ TIME_ZONE = "Asia/Tehran"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+# Uploaded images are re-encoded to WebP; these limits apply to the raw upload.
+MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024
+FILE_UPLOAD_PERMISSIONS = 0o644
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [
@@ -74,5 +80,6 @@ REST_FRAMEWORK = {
         "auth_otp": "5/hour",
         "auth_verify": "10/hour",
         "auth_login": "10/minute",
+        "viewing_request": "10/hour",
     },
 }

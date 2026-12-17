@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import Q
 from locations.models import Province, City, Area
 from catalog.models import PropertyType, Amenity
+from config.media import property_media_path
 
 class Property(models.Model):
     class Section(models.TextChoices):
@@ -65,7 +66,8 @@ class PropertyMedia(models.Model):
         TOUR = "virtual_tour","تور مجازی"
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="media")
     media_type = models.CharField(max_length=16, choices=MediaType.choices, default=MediaType.IMAGE)
-    media_url = models.URLField(max_length=1000)
+    file = models.FileField(upload_to=property_media_path, blank=True)
+    media_url = models.URLField(max_length=1000, blank=True, help_text="لینک خارجی؛ فقط وقتی فایل آپلود نشده است.")
     alt_text = models.CharField(max_length=250, blank=True)
     title = models.CharField(max_length=180, blank=True)
     is_cover = models.BooleanField(default=False)
@@ -74,6 +76,10 @@ class PropertyMedia(models.Model):
         ordering = ["sort_order","id"]
     def __str__(self):
         return f"{self.property.title} - {self.media_type}"
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if not self.file and not self.media_url:
+            raise ValidationError("یک فایل آپلود کنید یا لینک رسانه را وارد کنید.")
 
 class PropertyAttributeValue(models.Model):
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="attribute_values")

@@ -1,4 +1,5 @@
 from django.db import models
+from config.media import city_cover_path
 
 class Province(models.Model):
     name = models.CharField(max_length=100, unique=True)
@@ -14,7 +15,8 @@ class City(models.Model):
     province = models.ForeignKey(Province, on_delete=models.PROTECT, related_name="cities")
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=140)
-    cover_image_url = models.URLField(blank=True)
+    cover_image = models.ImageField(upload_to=city_cover_path, blank=True)
+    cover_image_url = models.URLField(blank=True, help_text="لینک خارجی؛ فقط وقتی تصویر آپلود نشده است.")
     description = models.TextField(blank=True)
     seo_title = models.CharField(max_length=160, blank=True)
     seo_description = models.CharField(max_length=320, blank=True)

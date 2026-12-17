@@ -47,3 +47,37 @@ class Payment(models.Model):
     verified_at = models.DateTimeField(null=True, blank=True)
     class Meta:
         ordering = ["-created_at"]
+
+
+class ViewingRequest(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "جدید"
+        REVIEWING = "reviewing", "در انتظار بررسی"
+        COORDINATING = "coordinating", "در حال هماهنگی"
+        SCHEDULED = "scheduled", "زمان تأیید شد"
+        DONE = "done", "بازدید انجام شد"
+        CANCELLED = "cancelled", "لغو شد"
+        CLOSED = "closed", "بسته شد"
+
+    class Interest(models.TextChoices):
+        UNSET = "", "ثبت نشده"
+        INTERESTED = "interested", "علاقه‌مندم"
+        NEEDS_REVIEW = "needs_review", "نیاز به بررسی بیشتر دارم"
+        NOT_INTERESTED = "not_interested", "تمایلی ندارم"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    property = models.ForeignKey("properties.Property", on_delete=models.PROTECT, related_name="viewing_requests")
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="viewing_requests")
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=20)
+    status = models.CharField(max_length=14, choices=Status.choices, default=Status.NEW, db_index=True)
+    admin_note = models.TextField(blank=True)  # internal; never exposed to the customer
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    customer_interest_status = models.CharField(max_length=16, choices=Interest.choices, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]

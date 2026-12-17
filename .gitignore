@@ -10,3 +10,6 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Uploaded media (local storage)
+backend/media/
