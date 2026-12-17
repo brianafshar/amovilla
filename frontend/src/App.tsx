@@ -1,4 +1,5 @@
-import { Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
 import HomePage from "./pages/HomePage";
 import AccountPage from "./pages/AccountPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -13,6 +14,9 @@ import HomeContent from "./admin/pages/HomeContent";
 import { AuditLog, Bookings, ViewingRequests } from "./admin/pages/Requests";
 
 export default function App() {
+  // The router keeps the scroll position between pages; start every new page at the top.
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return <Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/account" element={<AccountPage />} />

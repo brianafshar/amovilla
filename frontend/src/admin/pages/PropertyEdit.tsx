@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, ExternalLink, ImagePlus, Save, Trash2 } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
-import { A, errMsg, faN, listAll, SECTION_OPTIONS, STATUS_LABEL } from "../lib";
+import { A, errMsg, faN, listAll, SECTION_OPTIONS, STATUS_LABEL, uploadForm } from "../lib";
 import { Btn, Card, ErrorBox, Field, inputCls, Loading, PageHeader, Toggle, useConfirm, useToast , SearchSelect } from "../ui";
+import { clearDraft, loadDraft, saveDraft, type Draft } from "../draft";
 import MediaManager from "./MediaManager";
 
 type Opt = { id: number; name: string };
@@ -35,6 +36,11 @@ export default function PropertyEdit() {
   const [errors, setErrors] = useState<Record<string, string[]>>({}); const [banner, setBanner] = useState("");
   const [loading, setLoading] = useState(!isNew); const [loadErr, setLoadErr] = useState(""); const [saving, setSaving] = useState(false);
   const [lk, setLk] = useState<{ provinces: Province[]; cities: City[]; types: PType[]; amenities: Amenity[]; attrs: Attr[] } | null>(null);
+  const [files, setFiles] = useState<File[]>([]); // images picked before the property exists
+  // "checking" -> look for a saved draft, "ask" -> waiting for the admin's choice, "editing" -> autosave on.
+  const [draftState, setDraftState] = useState<"checking" | "ask" | "editing">("checking");
+  const [draft, setDraft] = useState<Draft<Form> | null>(null);
+  const created_ = useRef(false); // set once the property exists, so the draft is not written back
   const [areas, setAreas] = useState<Area[]>([]);
   const [meta, setMeta] = useState<{ slug: string; published_at: string | null; media_count: number } | null>(null);
 
@@ -58,6 +64,20 @@ export default function PropertyEdit() {
     setLoading(true); loadProperty().catch((e) => setLoadErr(errMsg(e, "ملک پیدا نشد."))).finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  useEffect(() => {
+    created_.current = false; setDraft(null);
+    if (!isNew) return;
+    let alive = true; setDraftState("checking");
+    void loadDraft<Form>().then((d) => { if (!alive) return; setDraft(d || null); setDraftState(d ? "ask" : "editing"); });
+    return () => { alive = false; };
+  }, [isNew]);
+  useEffect(() => {
+    if (!isNew || draftState !== "editing" || created_.current) return;
+    if (!files.length && JSON.stringify(f) === JSON.stringify(blank)) void clearDraft();
+    else void saveDraft<Form>({ form: f, files });
+  }, [isNew, draftState, f, files]);
+  function resume() { if (draft) { setF({ ...blank, ...draft.form }); setFiles(draft.files || []); } setDraftState("editing"); }
+  function startOver() { void clearDraft(); setF(blank); setFiles([]); setDraftState("editing"); }
   useEffect(() => { if (f.city) listAll<Area>(`/areas/?city=${f.city}`).then(setAreas).catch(() => setAreas([])); else setAreas([]); }, [f.city]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -86,8 +106,22 @@ export default function PropertyEdit() {
     };
     try {
       if (isNew) {
-        const created = await api<{ id: string }>(A("/properties/"), { method: "POST", body: JSON.stringify(body) });
-        toast("ok", "ملک ساخته شد. حالا تصاویر را اضافه کنید."); nav(`/admin/properties/${created.id}`, { replace: true });
+        // A property can only go active once it has an image: create as draft, upload, then activate.
+        const activate = f.status === "active" && files.length > 0;
+        const created = await api<{ id: string }>(A("/properties/"), { method: "POST", body: JSON.stringify(activate ? { ...body, status: "draft" } : body) });
+        created_.current = true; void clearDraft();
+        const problems: string[] = [];
+        for (const file of files) {
+          const form = new FormData(); form.append("property", created.id); form.append("media_type", "image"); form.append("file", file);
+          try { await uploadForm("/media/", form); } catch (err) { problems.push(`${file.name}: ${errMsg(err, "آپلود ناموفق بود.")}`); }
+        }
+        if (activate) {
+          try { await api(A(`/properties/${created.id}/`), { method: "PATCH", body: JSON.stringify({ status: "active" }) }); }
+          catch (err) { problems.push(`ملک پیش‌نویس ماند. ${err instanceof ApiError ? Object.values(err.fields).flat().join(" ") || err.message : ""}`); }
+        }
+        setFiles([]);
+        if (problems.length) toast("err", problems.join(" | ")); else toast("ok", "ملک ساخته شد.");
+        nav(`/admin/properties/${created.id}`, { replace: true });
       } else { await api(A(`/properties/${id}/`), { method: "PATCH", body: JSON.stringify(body) }); toast("ok", "تغییرات ذخیره شد."); await loadProperty(); }
     } catch (e) {
       if (e instanceof ApiError) { setErrors(e.fields); setBanner(Object.keys(e.fields).length ? "لطفاً فیلدهای مشخص‌شده را اصلاح کنید." : e.message); window.scrollTo({ top: 0, behavior: "smooth" }); }
@@ -100,7 +134,11 @@ export default function PropertyEdit() {
   }
 
   if (loadErr) return <ErrorBox>{loadErr}</ErrorBox>;
-  if (!lk || loading) return <Loading />;
+  if (!lk || loading || (isNew && draftState === "checking")) return <Loading />;
+  if (isNew && draftState === "ask") return <Card title="یک ملک نیمه‌تمام دارید" subtitle={draft?.form.title ? `«${draft.form.title}»` : "اطلاعاتی که قبلاً وارد کرده‌اید ذخیره شده است."}>
+    <p className="mb-5 text-sm">می‌خواهید از همان‌جا ادامه دهید؟ «شروع از اول» اطلاعات ذخیره‌شده را پاک می‌کند.</p>
+    <div className="flex flex-wrap gap-2"><Btn variant="dark" onClick={resume}>ادامه می‌دهم</Btn><Btn variant="ghost" onClick={startOver}>شروع از اول</Btn></div>
+  </Card>;
   const e = (k: string) => errors[k];
   const price = (k: keyof Form, label: string, help?: string) => <Field label={label} error={e(k)} help={help ?? (f[k] ? `${faN(num(String(f[k])) ?? 0)} تومان` : undefined)}>
     <input inputMode="numeric" dir="ltr" className={`${inputCls} text-left`} value={String(f[k])} onChange={(ev) => set(k, ev.target.value.replace(/[^\d]/g, "") as never)} /></Field>;
@@ -139,7 +177,15 @@ export default function PropertyEdit() {
           </div>
         </Card>
 
-        {isNew ? <Card title="۳. تصاویر و رسانه"><div className="flex items-center gap-3 rounded-2xl bg-surface-alt px-5 py-4 text-[13px] text-ink-soft"><ImagePlus size={18} />بعد از ذخیرهٔ اولیهٔ ملک، می‌توانید تصویر و ویدئو آپلود کنید. ملک بدون تصویر قابل انتشار نیست.</div></Card>
+        {isNew ? <Card title="۳. تصاویر و رسانه" subtitle="تصاویر هنگام «ساخت ملک» آپلود می‌شوند؛ اولین تصویر کاور است. ویدئو را بعد از ساخت اضافه کنید.">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line bg-surface-alt/50 px-5 py-6 text-[13px] hover:border-ink">
+            <ImagePlus size={18} />انتخاب تصاویر (JPEG، PNG یا WebP؛ هر کدام تا ۱۵ مگابایت)
+            <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(ev) => { const picked = Array.from(ev.target.files || []); setFiles((x) => [...x, ...picked]); ev.target.value = ""; }} />
+          </label>
+          {files.length > 0 && <ul className="mt-3 space-y-2">{files.map((file, i) => <li key={`${file.name}-${i}`} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-alt px-4 py-2 text-[12px]">
+            <span className="truncate" dir="ltr">{file.name}</span>
+            <button type="button" aria-label="حذف تصویر" onClick={() => setFiles((x) => x.filter((_, k) => k !== i))} className="grid size-9 place-items-center rounded-full text-danger hover:bg-white"><Trash2 size={14} /></button></li>)}</ul>}
+        </Card>
           : <MediaManager propertyId={id!} onChanged={() => void loadProperty()} />}
 
         {attrs.length > 0 && <Card title="مشخصات" subtitle="ویژگی‌های مخصوص این بخش (از ویژگی‌های تکمیلی تعریف می‌شوند).">

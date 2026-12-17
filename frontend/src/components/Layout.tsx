@@ -50,7 +50,7 @@ export function Navbar({ overHero = false }: { overHero?: boolean }) {
         <div className="hidden items-center gap-2 lg:flex">
           {isStaff && <Link to="/admin" className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-white hover:bg-ink-soft"><LayoutDashboard size={15} />پنل مدیریت</Link>}
           <Link to="/account" className="rounded-full px-4 py-2.5 text-[13px] font-medium hover:bg-surface-alt">ورود / ثبت‌نام</Link>
-          <Link to="/short-stay/" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[13px] font-semibold transition hover:bg-primary-hover">رزرو اقامتگاه <ArrowUpLeft size={15} /></Link>
+          <Link to="/short-stay/search/" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[13px] font-semibold transition hover:bg-primary-hover">رزرو اقامتگاه <ArrowUpLeft size={15} /></Link>
         </div>
         <button className="grid size-11 place-items-center rounded-full hover:bg-surface-alt lg:hidden" aria-label={open ? "بستن منو" : "باز کردن منو"} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <X size={21} /> : <Menu size={21} />}
