@@ -1,3 +1,4 @@
+import sys
 import os
 from pathlib import Path
 
@@ -83,3 +84,6 @@ REST_FRAMEWORK = {
         "viewing_request": "10/hour",
     },
 }
+
+# Starter provinces/types/amenities are added by a data migration; the test suite builds its own data.
+SEED_DEFAULTS = sys.argv[1:2] != ["test"]

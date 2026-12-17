@@ -27,7 +27,7 @@ export default function Locations() {
       columns={[{ header: "تصویر", cell: (r) => r.cover ? <img src={r.cover} alt="" className="h-10 w-14 rounded-lg object-cover" /> : <span className="text-muted">—</span> },
         { header: "شهر", cell: (r) => <><b className="font-semibold">{r.name}</b><div className="text-[11px] text-muted">{r.province_name}</div></> },
         { header: "ملک", cell: (r) => faN(r.property_count) }, { header: "صفحه اصلی", cell: (r) => r.show_on_home ? <Badge tone="lime">نمایش</Badge> : <span className="text-muted">—</span> }, { header: "وضعیت", cell: (r) => active(r.is_active) }]}
-      fields={[{ name: "province", label: "استان", type: "select", required: true, options: provinceOpts, half: true }, { name: "name", label: "نام شهر", type: "text", required: true, half: true },
+      fields={[{ name: "province", label: "استان", type: "search-select", required: true, options: provinceOpts, half: true }, { name: "name", label: "نام شهر", type: "text", required: true, half: true },
         { name: "cover_image", label: "تصویر شاخص", type: "image", previewKey: "cover" },
         { name: "description", label: "توضیحات", type: "textarea" }, { name: "slug", label: "اسلاگ (اختیاری)", type: "text", dir: "ltr", half: true }, { name: "sort_order", label: "ترتیب نمایش", type: "number", half: true },
         { name: "seo_title", label: "عنوان سئو", type: "text", half: true }, { name: "seo_description", label: "توضیح سئو", type: "text", half: true },
@@ -35,7 +35,7 @@ export default function Locations() {
     {tab === "areas" && <CrudPage<Area> embedded title="مناطق و محله‌ها" endpoint="/areas/" itemName="منطقه" newLabel="منطقه جدید" emptyText="هنوز منطقه‌ای ثبت نشده است."
       defaults={{ city: "", name: "", slug: "", is_active: true, sort_order: 0 }}
       columns={[{ header: "منطقه", cell: (r) => <b className="font-semibold">{r.name}</b> }, { header: "شهر", cell: (r) => r.city_name }, { header: "وضعیت", cell: (r) => active(r.is_active) }]}
-      fields={[{ name: "city", label: "شهر", type: "select", required: true, options: cities.map((c) => ({ value: c.id, label: `${c.name} (${c.province_name})` })), half: true }, { name: "name", label: "نام منطقه", type: "text", required: true, half: true },
+      fields={[{ name: "city", label: "شهر", type: "search-select", required: true, options: cities.map((c) => ({ value: c.id, label: `${c.name} (${c.province_name})` })), half: true }, { name: "name", label: "نام منطقه", type: "text", required: true, half: true },
         { name: "slug", label: "اسلاگ (اختیاری)", type: "text", dir: "ltr", half: true }, { name: "sort_order", label: "ترتیب نمایش", type: "number", half: true }, { name: "is_active", label: "وضعیت", type: "boolean", placeholder: "فعال" }]} />}
   </>;
 }

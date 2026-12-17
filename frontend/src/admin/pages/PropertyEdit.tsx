@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, ExternalLink, ImagePlus, Save, Trash2 } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
 import { A, errMsg, faN, listAll, SECTION_OPTIONS, STATUS_LABEL } from "../lib";
-import { Btn, Card, ErrorBox, Field, inputCls, Loading, PageHeader, Toggle, useConfirm, useToast } from "../ui";
+import { Btn, Card, ErrorBox, Field, inputCls, Loading, PageHeader, Toggle, useConfirm, useToast , SearchSelect } from "../ui";
 import MediaManager from "./MediaManager";
 
 type Opt = { id: number; name: string };
@@ -129,8 +129,8 @@ export default function PropertyEdit() {
 
         <Card title="۲. موقعیت" subtitle="فقط استان‌ها و شهرهایی که در بخش «استان، شهر و منطقه» فعال کرده‌اید دیده می‌شوند.">
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="استان *" error={e("province")}><select className={inputCls} value={f.province} onChange={(ev) => setF((x) => ({ ...x, province: ev.target.value, city: "", area: "" }))}><option value="">انتخاب کنید</option>{lk.provinces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-            <Field label="شهر *" error={e("city")}><select className={inputCls} value={f.city} onChange={(ev) => setF((x) => ({ ...x, city: ev.target.value, area: "" }))} disabled={!f.province}><option value="">انتخاب کنید</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+            <Field group label="استان *" error={e("province")}><SearchSelect label="استان" value={f.province} onChange={(v) => setF((x) => ({ ...x, province: v, city: "", area: "" }))} options={lk.provinces.map((p) => ({ value: p.id, label: p.name }))} /></Field>
+            <Field group label="شهر *" error={e("city")}><SearchSelect label="شهر" value={f.city} onChange={(v) => setF((x) => ({ ...x, city: v, area: "" }))} disabled={!f.province} options={cities.map((c) => ({ value: c.id, label: c.name }))} /></Field>
             <Field label="منطقه / محله" error={e("area")}><select className={inputCls} value={f.area} onChange={(ev) => set("area", ev.target.value)} disabled={!f.city}><option value="">— ندارد —</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
             <Field label="نشانی عمومی" error={e("address_public")} className="md:col-span-3" help="نشانی دقیق مالک را اینجا ننویسید؛ این متن در سایت نمایش داده می‌شود."><input className={inputCls} value={f.address_public} onChange={(ev) => set("address_public", ev.target.value)} /></Field>
             <Field label="عرض جغرافیایی" error={e("latitude")}><input dir="ltr" inputMode="decimal" className={`${inputCls} text-left`} value={f.latitude} onChange={(ev) => set("latitude", ev.target.value)} placeholder="36.9021" /></Field>

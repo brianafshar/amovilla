@@ -37,21 +37,24 @@ export const statusTone = (s: string): "gray" | "lime" | "red" | "amber" =>
 
 export function Modal({ open, title, onClose, children, footer, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Callers pass an inline onClose; keeping it in a ref stops the effect from re-running (and stealing focus) on every keystroke.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", key);
-    ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus();
+    (ref.current?.querySelector<HTMLElement>("[data-body] :is(input:not([type=file]),select,textarea)") ?? ref.current?.querySelector<HTMLElement>("button"))?.focus();
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = ""; prev?.focus(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 md:items-center md:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={`flex max-h-[92vh] w-full flex-col rounded-t-[28px] bg-white md:rounded-xl2 ${wide ? "md:max-w-3xl" : "md:max-w-xl"}`}>
       <div className="flex items-center justify-between border-b border-line px-6 py-4"><h2 className="text-[15px] font-semibold">{title}</h2>
         <button onClick={onClose} aria-label="بستن" className="grid size-10 place-items-center rounded-full hover:bg-surface-alt"><X size={18} /></button></div>
-      <div className="overflow-auto px-6 py-5">{children}</div>
+      <div data-body className="overflow-auto px-6 py-5">{children}</div>
       {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
     </div></div>;
 }
@@ -112,4 +115,35 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="inline-flex min-h-10 items-center gap-3 text-[13px]">
     <span className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-ink" : "bg-line"}`}><span className={`absolute top-0.5 size-5 rounded-full bg-white transition-all ${checked ? "end-0.5" : "end-[22px]"}`} /></span>{label}</button>;
+}
+
+type SelectOption = { value: string | number; label: string };
+const norm = (s: string) => s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\u200c\s]+/g, "");
+
+/** Select you can type into; Arabic/Persian letter variants and half-spaces are ignored when matching. */
+export function SearchSelect({ value, onChange, options, disabled, placeholder = "تایپ یا انتخاب کنید", label }: { value: string | number; onChange: (v: string) => void; options: SelectOption[]; disabled?: boolean; placeholder?: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const selected = options.find((o) => String(o.value) === String(value))?.label ?? "";
+  const shown = options.filter((o) => norm(o.label).includes(norm(q)));
+  useEffect(() => { listRef.current?.children[at]?.scrollIntoView({ block: "nearest" }); }, [at, open]);
+  const close = () => { setOpen(false); setQ(""); setAt(0); };
+  const pick = (o: SelectOption) => { onChange(String(o.value)); close(); };
+  return <div className="relative">
+    <input role="combobox" aria-label={label} aria-expanded={open} autoComplete="off" className={inputCls} disabled={disabled} placeholder={placeholder}
+      value={open ? q : selected} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={close}
+      onChange={(e) => { setQ(e.target.value); setAt(0); setOpen(true); }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); setAt((i) => Math.max(0, Math.min(shown.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))); }
+        else if (e.key === "Enter") { e.preventDefault(); if (open && shown[at]) pick(shown[at]); }
+        else if (e.key === "Escape" && open) { e.stopPropagation(); close(); }
+      }} />
+    {open && !disabled && <ul ref={listRef} role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-2xl border border-line bg-white p-1 shadow-float">
+      {shown.map((o, i) => <li key={o.value} role="option" aria-selected={String(o.value) === String(value)} onMouseDown={(e) => { e.preventDefault(); pick(o); }} onMouseEnter={() => setAt(i)}
+        className={`cursor-pointer rounded-xl px-3 py-2 text-[13px] ${i === at ? "bg-primary-soft" : ""}`}>{o.label}</li>)}
+      {!shown.length && <li className="px-3 py-2 text-[12px] text-muted">موردی پیدا نشد.</li>}
+    </ul>}
+  </div>;
 }

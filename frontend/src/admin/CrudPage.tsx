@@ -2,14 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { A, errMsg, fromLocalInput, toLocalInput, uploadForm, useList } from "./lib";
-import { Badge, Btn, Card, Empty, ErrorBox, Field, inputCls, Loading, Modal, PageHeader, Pager, Toggle, useConfirm, useToast } from "./ui";
+import { Badge, Btn, Card, Empty, ErrorBox, Field, inputCls, Loading, Modal, PageHeader, Pager, SearchSelect, Toggle, useConfirm, useToast } from "./ui";
 
 type Option = { value: string | number; label: string };
 export type Values = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export type FieldDef = {
   name: string; label: string;
-  type: "text" | "textarea" | "number" | "boolean" | "select" | "multiselect" | "image" | "datetime" | "lines" | "custom";
+  type: "text" | "search-select" | "textarea" | "number" | "boolean" | "select" | "multiselect" | "image" | "datetime" | "lines" | "custom";
   options?: Option[]; required?: boolean; help?: string; placeholder?: string; half?: boolean; dir?: "ltr";
   show?: (v: Values) => boolean;
   /** image fields: row property holding the current absolute URL */
@@ -144,7 +144,7 @@ export default function CrudPage<T extends { id: number | string }>(p: Props<T>)
         {banner && <div role="alert" className="mb-4 rounded-2xl bg-danger/10 px-4 py-3 text-[13px] text-danger">{banner}</div>}
         <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="grid gap-4 md:grid-cols-2">
           {p.fields.filter((f) => !f.show || f.show(values)).map((f) => (
-            <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`} help={f.help} error={errors[f.name]} className={f.half ? "" : "md:col-span-2"} group={["image", "multiselect", "custom", "boolean"].includes(f.type)}>
+            <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`} help={f.help} error={errors[f.name]} className={f.half ? "" : "md:col-span-2"} group={["image", "multiselect", "custom", "boolean", "search-select"].includes(f.type)}>
               <FieldInput def={f} values={values} value={values[f.name]} set={(v) => set(f.name, v)} row={editing !== "new" ? (editing as unknown as Values) : null} error={errors[f.name]} />
             </Field>))}
           <button type="submit" className="hidden" />
@@ -159,6 +159,7 @@ function FieldInput({ def, value, values, set, row, error }: { def: FieldDef; va
   const common = { className: `${inputCls} ${def.dir === "ltr" ? "text-left" : ""}`, dir: def.dir, placeholder: def.placeholder };
   switch (def.type) {
     case "text": return <input {...common} value={value ?? ""} onChange={(e) => set(e.target.value)} />;
+    case "search-select": return <SearchSelect label={def.label} value={value ?? ""} onChange={set} options={def.options || []} />;
     case "number": return <input {...common} type="number" inputMode="numeric" value={value ?? ""} onChange={(e) => set(e.target.value)} />;
     case "textarea": return <textarea {...common} rows={3} value={value ?? ""} onChange={(e) => set(e.target.value)} />;
     case "datetime": return <input {...common} type="datetime-local" dir="ltr" value={value ?? ""} onChange={(e) => set(e.target.value)} />;
