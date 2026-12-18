@@ -543,13 +543,13 @@ class AdminViewingRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ViewingRequest
         fields = ["id", "property", "property_title", "property_slug", "property_section", "customer_mobile", "first_name", "last_name",
-                  "phone", "status", "admin_note", "scheduled_at", "completed_at", "customer_interest_status", "created_at", "updated_at"]
-        read_only_fields = ["id", "property", "first_name", "last_name", "phone", "completed_at", "customer_interest_status", "created_at", "updated_at"]
+                  "phone", "check_in", "check_out", "guests_count", "estimated_total", "status", "admin_note", "scheduled_at", "completed_at", "customer_interest_status", "created_at", "updated_at"]
+        read_only_fields = ["id", "property", "first_name", "last_name", "phone", "check_in", "check_out", "guests_count", "estimated_total", "completed_at", "customer_interest_status", "created_at", "updated_at"]
 
     def validate(self, attrs):
         status = attrs.get("status", self.instance.status)
         scheduled = attrs.get("scheduled_at", self.instance.scheduled_at)
-        if status == ViewingRequest.Status.SCHEDULED and not scheduled:
+        if status == ViewingRequest.Status.SCHEDULED and not scheduled and self.instance.property.section_type != "short_stay":
             raise serializers.ValidationError({"scheduled_at": "برای وضعیت «زمان تأیید شد» زمان بازدید را وارد کنید."})
         return attrs
 

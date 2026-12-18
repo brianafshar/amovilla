@@ -233,8 +233,19 @@ class AdminPanelTests(TestCase):
         r = anon.post("/api/v1/bookings/viewing-requests/", {**body, "property": "rent-1"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(ViewingRequest.objects.get().phone, "09123456789")
-        for slug in ("stay-1", "draft-1"):
-            self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**body, "property": slug}, format="json").status_code, 400)
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**body, "property": "draft-1"}, format="json").status_code, 400)
+        # short stay = reservation request: dates and guests are required
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**body, "property": "stay-1"}, format="json").status_code, 400)
+        ci, co = timezone.localdate() + timedelta(days=5), timezone.localdate() + timedelta(days=7)
+        stay_body = {**body, "property": "stay-1", "check_in": str(ci), "check_out": str(co), "guests_count": 3, "estimated_total": 10}
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**stay_body, "check_in": str(timezone.localdate() - timedelta(days=1))}, format="json").status_code, 400)
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**stay_body, "check_out": str(ci)}, format="json").status_code, 400)
+        r2 = anon.post("/api/v1/bookings/viewing-requests/", stay_body, format="json")
+        self.assertEqual(r2.status_code, 201, r2.content)
+        row = self.client.get("/api/v1/admin/viewing-requests/").json()["results"][0]
+        self.assertEqual((row["check_in"], row["guests_count"], row["property_section"]), (str(ci), 3, "short_stay"))
+        sid = r2.json()["id"]
+        self.assertEqual(self.client.patch(f"/api/v1/admin/viewing-requests/{sid}/", {"status": "scheduled"}, format="json").status_code, 200)  # no visit time for stays
         vid = r.json()["id"]
         r = self.client.patch(f"/api/v1/admin/viewing-requests/{vid}/", {"status": "scheduled"}, format="json")
         self.assertEqual(r.status_code, 400)  # needs a time

@@ -71,6 +71,11 @@ class ViewingRequest(models.Model):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     phone = models.CharField(max_length=20)
+    # Reservation requests for short stays (no online payment yet): the admin calls the guest to finalise.
+    check_in = models.DateField(null=True, blank=True)
+    check_out = models.DateField(null=True, blank=True)
+    guests_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    estimated_total = models.PositiveBigIntegerField(null=True, blank=True)  # the price the guest saw; not binding
     status = models.CharField(max_length=14, choices=Status.choices, default=Status.NEW, db_index=True)
     admin_note = models.TextField(blank=True)  # internal; never exposed to the customer
     scheduled_at = models.DateTimeField(null=True, blank=True)

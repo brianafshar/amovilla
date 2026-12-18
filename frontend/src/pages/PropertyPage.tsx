@@ -92,8 +92,36 @@ function Stay({ p }: { p: Property }) {
       {q.normal > 0 && row(`${faNum(q.normal)} شب عادی`, toman(q.normal * base))}
       {q.peak > 0 && row(`${faNum(q.peak)} شب آخر هفته/تعطیل`, toman(q.peak * (p.weekend_price_per_night || 0)))}
       <p className="flex justify-between border-t border-line pt-2 font-semibold"><span>جمع</span><span>{toman(q.total)}</span></p></div>}
-    <p className="rounded-2xl bg-primary-soft p-3 text-[12px] leading-6">رزرو آنلاین به‌زودی فعال می‌شود.</p>
+    <Request p={p} range={range} total={q && q.nights > 0 ? q.total : null} />
   </div>;
+}
+
+function Request({ p, range, total }: { p: Property; range: Range; total: number | null }) {
+  const attrs = (k: string) => Number(p.attribute_values.find((a) => a.key === k)?.value) || 0;
+  const maxGuests = attrs("max_capacity") || attrs("capacity") || 30;
+  const [v, setV] = useState({ first_name: "", last_name: "", phone: "", guests: 2 });
+  const [msg, setMsg] = useState(""); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
+  if (done) return <p role="status" className="rounded-2xl bg-primary-soft p-4 text-sm leading-7">درخواست رزرو شما ثبت شد. همکاران ما برای هماهنگی نهایی و پرداخت با شما تماس می‌گیرند.</p>;
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setMsg("");
+    if (!range.start || !range.end) { setMsg("ابتدا تاریخ ورود و خروج را انتخاب کنید."); return; }
+    setBusy(true);
+    try {
+      await initializeCsrf();
+      await api("/bookings/viewing-requests/", { method: "POST", body: JSON.stringify({ property: p.slug, first_name: v.first_name, last_name: v.last_name, phone: v.phone, check_in: range.start, check_out: range.end, guests_count: v.guests, estimated_total: total }) });
+      setDone(true);
+    } catch (err) { setMsg(err instanceof ApiError ? err.message : "ارسال انجام نشد."); } finally { setBusy(false); }
+  }
+  return <form onSubmit={submit} className="space-y-3 border-t border-line pt-4">
+    <label className="block text-[12px] text-muted">تعداد نفرات
+      <select className={`${input} mt-1`} value={v.guests} onChange={(e) => setV({ ...v, guests: Number(e.target.value) })}>{Array.from({ length: maxGuests }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{faNum(n)} نفر</option>)}</select></label>
+    <input required className={input} placeholder="نام" value={v.first_name} onChange={(e) => setV({ ...v, first_name: e.target.value })} />
+    <input required className={input} placeholder="نام خانوادگی" value={v.last_name} onChange={(e) => setV({ ...v, last_name: e.target.value })} />
+    <input required className={input} dir="ltr" inputMode="tel" placeholder="09123456789" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} />
+    {msg && <p role="alert" className="text-[12px] text-danger">{msg}</p>}
+    <button disabled={busy} className="min-h-12 w-full rounded-full bg-primary text-sm font-semibold disabled:opacity-50">ثبت درخواست رزرو</button>
+    <p className="text-[11px] leading-6 text-muted">پرداخت در این مرحله انجام نمی‌شود. پس از ثبت، با شما تماس می‌گیریم.</p>
+  </form>;
 }
 
 function Viewing({ p }: { p: Property }) {

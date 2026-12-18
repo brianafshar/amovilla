@@ -4,7 +4,11 @@ import { api } from "../../lib/api";
 import { A, BOOKING_STATUS, errMsg, faN, fmtDate, fromLocalInput, INTEREST_LABEL, SECTION_LABEL, toLocalInput, useList, VIEWING_STATUS } from "../lib";
 import { Badge, Btn, Card, Empty, ErrorBox, Field, inputCls, Loading, Modal, PageHeader, Pager, statusTone, useConfirm, useToast } from "../ui";
 
-type VR = { id: string; property: string; property_title: string; property_slug: string; property_section: string; customer_mobile: string; first_name: string; last_name: string; phone: string; status: string; admin_note: string; scheduled_at: string | null; completed_at: string | null; customer_interest_status: string; created_at: string };
+type VR = { id: string; property: string; property_title: string; property_slug: string; property_section: string; customer_mobile: string; first_name: string; last_name: string; phone: string; status: string; admin_note: string; scheduled_at: string | null; completed_at: string | null; customer_interest_status: string; created_at: string; check_in: string | null; check_out: string | null; guests_count: number | null; estimated_total: number | null };
+const STAY_STATUS: Record<string, string> = { ...VIEWING_STATUS, scheduled: "رزرو تأیید شد", done: "اقامت انجام شد" };
+const statusLabels = (r: { property_section: string }) => (r.property_section === "short_stay" ? STAY_STATUS : VIEWING_STATUS);
+const dayFa = (iso: string) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(iso));
+const stayDates = (r: VR) => (r.check_in && r.check_out ? `${dayFa(r.check_in)} تا ${dayFa(r.check_out)}` : "—");
 
 function StatusFilter({ value, onChange, labels }: { value: string; onChange: (v: string) => void; labels: Record<string, string> }) {
   return <select aria-label="فیلتر وضعیت" value={value} onChange={(e) => onChange(e.target.value)} className={`${inputCls} !w-auto min-w-[170px]`}>
@@ -28,29 +32,30 @@ export function ViewingRequests() {
     } catch (e) { const f = (e as { fields?: Record<string, string[]> }).fields || {}; setErr(f); if (!Object.keys(f).length) toast("err", errMsg(e)); } finally { setBusy(false); }
   }
   return <>
-    <PageHeader title="درخواست‌های بازدید" subtitle="برای ملک‌های رهن/اجاره و خرید؛ وضعیت و زمان نهایی را اینجا ثبت کنید." />
+    <PageHeader title="درخواست‌ها" subtitle="درخواست رزرو اقامتگاه‌ها و درخواست بازدید رهن/اجاره و خرید. با متقاضی تماس بگیرید و وضعیت را ثبت کنید." />
     <Card>
       <div className="mb-4 flex flex-wrap gap-3">
         <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="نام، شماره یا ملک..." aria-label="جست‌وجو" className={`${inputCls} !w-auto min-w-[220px]`} />
         <StatusFilter value={status} labels={VIEWING_STATUS} onChange={(v) => { setSp(v ? { status: v } : {}); setPage(1); }} /></div>
       {list.error ? <ErrorBox onRetry={list.reload}>{list.error}</ErrorBox> : list.loading && !list.data ? <Loading /> : !list.data?.results.length ? <Empty>درخواستی پیدا نشد.</Empty> :
-        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-[13px]"><thead><tr className="border-b border-line text-[11px] text-muted">{["متقاضی", "ملک", "تماس", "زمان بازدید", "وضعیت", "ثبت"].map((h) => <th key={h} className="px-3 py-3 text-start font-medium">{h}</th>)}<th /></tr></thead>
+        <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-[13px]"><thead><tr className="border-b border-line text-[11px] text-muted">{["متقاضی", "ملک", "تماس", "بازدید / اقامت", "وضعیت", "ثبت"].map((h) => <th key={h} className="px-3 py-3 text-start font-medium">{h}</th>)}<th /></tr></thead>
           <tbody>{list.data.results.map((r) => <tr key={r.id} className="cursor-pointer border-b border-line/60 last:border-0 hover:bg-surface-alt/50" onClick={() => open(r)}>
             <td className="px-3 py-3 font-semibold">{r.first_name} {r.last_name}</td>
             <td className="px-3 py-3">{r.property_title}<div className="text-[11px] text-muted">{SECTION_LABEL[r.property_section]}</div></td>
-            <td className="px-3 py-3" dir="ltr">{r.phone}</td><td className="px-3 py-3">{fmtDate(r.scheduled_at)}</td>
-            <td className="px-3 py-3"><Badge tone={statusTone(r.status)}>{VIEWING_STATUS[r.status]}</Badge></td><td className="px-3 py-3 text-muted">{fmtDate(r.created_at)}</td>
+            <td className="px-3 py-3" dir="ltr">{r.phone}</td><td className="px-3 py-3">{r.property_section === "short_stay" ? <>{stayDates(r)}<div className="text-[11px] text-muted">{faN(r.guests_count ?? 0)} نفر</div></> : fmtDate(r.scheduled_at)}</td>
+            <td className="px-3 py-3"><Badge tone={statusTone(r.status)}>{statusLabels(r)[r.status]}</Badge></td><td className="px-3 py-3 text-muted">{fmtDate(r.created_at)}</td>
             <td className="px-3 py-3 text-end"><Btn small variant="ghost">مدیریت</Btn></td></tr>)}</tbody></table></div>}
       {list.data && <Pager count={list.data.count} page={page} onPage={setPage} />}
     </Card>
-    <Modal open={!!edit} onClose={() => !busy && setEdit(null)} title="مدیریت درخواست بازدید" footer={<><Btn variant="ghost" onClick={() => setEdit(null)}>انصراف</Btn><Btn variant="dark" loading={busy} onClick={save}>ذخیره</Btn></>}>
+    <Modal open={!!edit} onClose={() => !busy && setEdit(null)} title={edit?.property_section === "short_stay" ? "مدیریت درخواست رزرو" : "مدیریت درخواست بازدید"} footer={<><Btn variant="ghost" onClick={() => setEdit(null)}>انصراف</Btn><Btn variant="dark" loading={busy} onClick={save}>ذخیره</Btn></>}>
       {edit && <div className="space-y-4">
         <div className="rounded-2xl bg-surface-alt p-4 text-[13px] leading-7">
           <div><b>{edit.first_name} {edit.last_name}</b> · <a className="underline" dir="ltr" href={`tel:${edit.phone}`}>{edit.phone}</a></div>
           <div>ملک: <Link className="underline" to={`/admin/properties/${edit.property}`}>{edit.property_title}</Link></div>
-          <div className="text-muted">ثبت: {fmtDate(edit.created_at)} · علاقهٔ مشتری پس از بازدید: {INTEREST_LABEL[edit.customer_interest_status] ?? "—"}</div></div>
-        <Field label="وضعیت" error={err.status}><select className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{Object.entries(VIEWING_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-        <Field label="زمان نهایی بازدید" error={err.scheduled_at} help="برای وضعیت «زمان تأیید شد» الزامی است."><input type="datetime-local" dir="ltr" className={inputCls} value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} /></Field>
+          {edit.property_section === "short_stay" && <div>اقامت: {stayDates(edit)} · {faN(edit.guests_count ?? 0)} نفر{edit.estimated_total != null && <> · برآورد قیمت: {faN(edit.estimated_total)} تومان</>}</div>}
+          <div className="text-muted">ثبت: {fmtDate(edit.created_at)}{edit.property_section !== "short_stay" && <> · علاقهٔ مشتری پس از بازدید: {INTEREST_LABEL[edit.customer_interest_status] ?? "—"}</>}</div></div>
+        <Field label="وضعیت" error={err.status}><select className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>{Object.entries(edit ? statusLabels(edit) : VIEWING_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        {edit.property_section !== "short_stay" && <Field label="زمان نهایی بازدید" error={err.scheduled_at} help="برای وضعیت «زمان تأیید شد» الزامی است."><input type="datetime-local" dir="ltr" className={inputCls} value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} /></Field>}
         <Field label="یادداشت داخلی" help="فقط برای ادمین‌ها؛ مشتری نمی‌بیند."><textarea rows={3} className={inputCls} value={form.admin_note} onChange={(e) => setForm({ ...form, admin_note: e.target.value })} /></Field>
       </div>}
     </Modal></>;
