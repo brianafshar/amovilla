@@ -19,4 +19,7 @@ router.register("bookings", v.BookingAdminViewSet, basename="admin-booking")
 router.register("viewing-requests", v.ViewingRequestAdminViewSet, basename="admin-viewing")
 router.register("audit-log", v.AuditLogAdminViewSet, basename="admin-audit")
 
-urlpatterns = [path("dashboard/", v.DashboardView.as_view(), name="admin-dashboard")] + router.urls
+urlpatterns = [
+    path("dashboard/", v.DashboardView.as_view(), name="admin-dashboard"),
+    path("viewing-requests/<uuid:pk>/create-booking/", v.CreateBookingFromRequestView.as_view(), name="admin-create-booking"),
+] + router.urls

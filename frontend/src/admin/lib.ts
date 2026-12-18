@@ -57,7 +57,7 @@ export const SECTION_LABEL: Record<string, string> = { short_stay: "اجاره �
 export const SECTION_OPTIONS = Object.entries(SECTION_LABEL).map(([value, label]) => ({ value, label }));
 export const STATUS_LABEL: Record<string, string> = { draft: "پیش‌نویس", active: "فعال", inactive: "غیرفعال", sold: "فروخته‌شده", rented: "اجاره‌داده‌شده", archived: "بایگانی" };
 export const VIEWING_STATUS: Record<string, string> = { new: "جدید", reviewing: "در انتظار بررسی", coordinating: "در حال هماهنگی", scheduled: "زمان تأیید شد", done: "بازدید انجام شد", cancelled: "لغو شد", closed: "بسته شد" };
-export const BOOKING_STATUS: Record<string, string> = { pending_payment: "در انتظار پرداخت", confirmed: "تأییدشده", cancelled: "لغوشده", expired: "منقضی‌شده" };
+export const BOOKING_STATUS: Record<string, string> = { pending_payment: "در انتظار پرداخت", confirmed: "پرداخت‌شده", cancelled: "لغوشده", expired: "منقضی‌شده" };
 export const INTEREST_LABEL: Record<string, string> = { "": "ثبت نشده", interested: "علاقه‌مندم", needs_review: "نیاز به بررسی بیشتر", not_interested: "تمایلی ندارم" };
 
 const fa = new Intl.NumberFormat("fa-IR");

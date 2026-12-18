@@ -3,6 +3,7 @@ import re
 
 from django.utils import timezone
 from properties.models import Property
+from .availability import overlapping
 from .models import Booking, Payment, ViewingRequest
 
 class BookingSerializer(serializers.ModelSerializer):
@@ -51,4 +52,6 @@ class ViewingRequestCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"check_out": f"حداقل مدت اقامت {prop.minimum_nights} شب است."})
         if not guests or not 1 <= guests <= 100:
             raise serializers.ValidationError({"guests_count": "تعداد نفرات را مشخص کنید."})
+        if overlapping(prop.id, check_in, check_out, [Booking.Status.CONFIRMED]).exists():
+            raise serializers.ValidationError({"check_in": "این تاریخ‌ها قبلاً رزرو شده‌اند. تاریخ دیگری انتخاب کنید."})
         return attrs

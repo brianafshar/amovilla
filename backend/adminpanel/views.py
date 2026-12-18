@@ -11,6 +11,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from bookings.availability import overlapping
 from bookings.models import Booking, ViewingRequest
 from catalog.models import Amenity, PropertyAttributeDefinition, PropertyType
 from content.models import AuditLog, Holiday, HomeSection, HomeSlide
@@ -257,11 +258,11 @@ def reorder_by_ids(request, model):
 class BookingAdminViewSet(AdminViewSet):
     serializer_class = S.AdminBookingSerializer
     http_method_names = ["get", "patch", "head", "options"]
-    search_fields = ["guest__mobile", "guest__first_name", "guest__last_name"]
+    search_fields = ["guest__mobile", "guest__first_name", "guest__last_name", "guest_name", "guest_phone"]
     ordering_fields = ["created_at", "check_in"]
 
     def get_queryset(self):
-        qs = Booking.objects.select_related("guest")
+        qs = Booking.objects.select_related("guest")  # guest is empty for bookings created from a request
         if self.request.query_params.get("status"):
             qs = qs.filter(status=self.request.query_params["status"])
         return qs
@@ -274,13 +275,49 @@ class ViewingRequestAdminViewSet(AdminViewSet):
     ordering_fields = ["created_at", "scheduled_at"]
 
     def get_queryset(self):
-        qs = ViewingRequest.objects.select_related("property", "customer")
+        qs = ViewingRequest.objects.select_related("property", "customer", "booking")
         p = self.request.query_params
+        if p.get("section"):
+            qs = qs.filter(property__section_type=p["section"])
         if p.get("status"):
             qs = qs.filter(status=p["status"])
         if p.get("property"):
             qs = qs.filter(property_id=p["property"])
         return qs
+
+
+class CreateBookingFromRequestView(APIView):
+    """Admin confirmed a reservation request by phone: turn it into a booking awaiting payment."""
+    permission_classes = [IsStaffAdmin]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        vr = ViewingRequest.objects.select_related("property").select_for_update().filter(pk=pk).first()
+        if not vr:
+            return Response({"detail": "درخواست پیدا نشد."}, status=status.HTTP_404_NOT_FOUND)
+        if vr.property.section_type != "short_stay" or not (vr.check_in and vr.check_out):
+            return Response({"detail": "فقط درخواست رزرو اقامتگاه کوتاه‌مدت به رزرو تبدیل می‌شود."}, status=status.HTTP_400_BAD_REQUEST)
+        if vr.status in (ViewingRequest.Status.CANCELLED, ViewingRequest.Status.CLOSED):
+            return Response({"detail": "این درخواست لغو یا بسته شده است."}, status=status.HTTP_400_BAD_REQUEST)
+        if Booking.objects.filter(viewing_request=vr).exists():
+            return Response({"detail": "برای این درخواست قبلاً رزرو ساخته شده است."}, status=status.HTTP_409_CONFLICT)
+        try:
+            amount = int(request.data.get("total_amount"))
+        except (TypeError, ValueError):
+            amount = -1
+        if amount < 0:
+            return Response({"total_amount": ["مبلغ نهایی را وارد کنید."]}, status=status.HTTP_400_BAD_REQUEST)
+        Property.objects.select_for_update().get(pk=vr.property_id)  # serialise concurrent confirmations of one property
+        if overlapping(vr.property_id, vr.check_in, vr.check_out, [Booking.Status.CONFIRMED, Booking.Status.PENDING_PAYMENT]).exists():
+            return Response({"detail": "این تاریخ‌ها با یک رزرو دیگر (در انتظار پرداخت یا پرداخت‌شده) هم‌پوشانی دارد."}, status=status.HTTP_409_CONFLICT)
+        booking = Booking.objects.create(
+            guest=vr.customer, guest_name=f"{vr.first_name} {vr.last_name}".strip(), guest_phone=vr.phone, viewing_request=vr,
+            listing_id=vr.property_id, check_in=vr.check_in, check_out=vr.check_out, guests_count=vr.guests_count or 1,
+            total_amount=amount, status=Booking.Status.PENDING_PAYMENT)
+        vr.status = ViewingRequest.Status.SCHEDULED
+        vr.save(update_fields=["status", "updated_at"])
+        log_action(request, "create", booking, label=f"{vr.property.title} · {vr.first_name} {vr.last_name}")
+        return Response({"booking_id": str(booking.id)}, status=status.HTTP_201_CREATED)
 
 
 class AuditLogAdminViewSet(viewsets.ReadOnlyModelViewSet):

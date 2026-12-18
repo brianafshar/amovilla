@@ -10,6 +10,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
+from django.core.cache import cache
 from bookings.models import Booking, ViewingRequest
 from catalog.models import PropertyAttributeDefinition, PropertyType
 from content.models import AuditLog, HomeSlide
@@ -223,6 +224,7 @@ class AdminPanelTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/admin/bookings/").json()["results"][0]["guest_mobile"], "09120000002")
 
     def test_viewing_requests_public_create_and_admin_flow(self):
+        cache.clear()
         rent_type = PropertyType.objects.create(name="آپارتمان", slug="apt", applicable_sections=[])
         mk = lambda **kw: Property.objects.create(created_by_admin=self.admin, province=self.province, city=self.city, property_type=rent_type, **kw)
         rent = mk(title="رهن", slug="rent-1", section_type="rent", monthly_rent_amount=5, status="active")
@@ -255,6 +257,39 @@ class AdminPanelTests(TestCase):
         r = self.client.patch(f"/api/v1/admin/viewing-requests/{vid}/", {"status": "done", "first_name": "هکر"}, format="json")
         self.assertIsNotNone(r.json()["completed_at"])
         self.assertEqual(r.json()["first_name"], "علی")  # customer fields are read-only for admin
+
+    def test_reservation_request_to_paid_booking_closes_dates(self):
+        cache.clear()  # the public form is throttled per hour
+        t = PropertyType.objects.create(name="ویلا", slug="vl", applicable_sections=[])
+        stay = Property.objects.create(created_by_admin=self.admin, province=self.province, city=self.city, property_type=t, title="اقامت", slug="stay-9", section_type="short_stay", base_price_per_night=5, minimum_nights=1, status="active")
+        rent = Property.objects.create(created_by_admin=self.admin, province=self.province, city=self.city, property_type=t, title="رهن", slug="rent-9", section_type="rent", monthly_rent_amount=5, status="active")
+        anon, day = APIClient(), timezone.localdate()
+        body = {"first_name": "سارا", "last_name": "احمدی", "phone": "09351234567", "guests_count": 2, "estimated_total": 20}
+        dates = lambda a, b: {"check_in": str(day + timedelta(days=a)), "check_out": str(day + timedelta(days=b))}
+        vid = anon.post("/api/v1/bookings/viewing-requests/", {**body, **dates(10, 12), "property": "stay-9"}, format="json").json()["id"]
+        anon.post("/api/v1/bookings/viewing-requests/", {**body, "first_name": "دیگر", **dates(11, 13), "property": "stay-9"}, format="json")
+        rid = anon.post("/api/v1/bookings/viewing-requests/", {"first_name": "ب", "last_name": "ج", "phone": "09351234568", "property": "rent-9"}, format="json").json()["id"]
+        # section filter
+        self.assertEqual(self.client.get("/api/v1/admin/viewing-requests/?section=short_stay").json()["count"], 3 - 1)
+        self.assertEqual(self.client.get("/api/v1/admin/viewing-requests/?section=rent").json()["count"], 1)
+        # only stays turn into bookings
+        self.assertEqual(self.client.post(f"/api/v1/admin/viewing-requests/{rid}/create-booking/", {"total_amount": 1}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(f"/api/v1/admin/viewing-requests/{vid}/create-booking/", {}, format="json").status_code, 400)
+        r = self.client.post(f"/api/v1/admin/viewing-requests/{vid}/create-booking/", {"total_amount": 25}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(self.client.post(f"/api/v1/admin/viewing-requests/{vid}/create-booking/", {"total_amount": 25}, format="json").status_code, 409)
+        row = [x for x in self.client.get("/api/v1/admin/viewing-requests/").json()["results"] if x["id"] == vid][0]
+        self.assertEqual((row["status"], row["booking_status"]), ("scheduled", "pending_payment"))
+        booking = self.client.get("/api/v1/admin/bookings/").json()["results"][0]
+        self.assertEqual((booking["guest_name"], booking["guest_mobile"], booking["status"]), ("سارا احمدی", "09351234567", "pending_payment"))
+        # unpaid bookings do not close the calendar
+        self.assertEqual(anon.get("/api/v1/properties/stay-9/unavailable/").json(), [])
+        self.assertEqual(self.client.patch(f"/api/v1/admin/bookings/{booking['id']}/", {"status": "confirmed"}, format="json").status_code, 200)
+        nights = anon.get("/api/v1/properties/stay-9/unavailable/").json()
+        self.assertEqual(nights, [str(day + timedelta(days=10)), str(day + timedelta(days=11))])  # check-out day stays free
+        # paid dates cannot be requested again
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**body, **dates(11, 13), "property": "stay-9"}, format="json").status_code, 400)
+        self.assertEqual(anon.post("/api/v1/bookings/viewing-requests/", {**body, **dates(12, 14), "property": "stay-9"}, format="json").status_code, 201)
 
     # ---- audit & dashboard ----
     def test_audit_log_masks_sensitive_values(self):

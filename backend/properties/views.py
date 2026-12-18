@@ -1,4 +1,7 @@
 from rest_framework import filters, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from bookings.availability import booked_nights
 from rest_framework.permissions import AllowAny, IsAdminUser
 from .models import Property
 from .serializers import PropertySerializer
@@ -12,7 +15,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
     ordering = ["-published_at"]
 
     def get_permissions(self):
-        return [AllowAny()] if self.action in ["list","retrieve"] else [IsAdminUser()]
+        return [AllowAny()] if self.action in ["list","retrieve","unavailable"] else [IsAdminUser()]
 
     def get_queryset(self):
         qs = Property.objects.select_related("province","city","area","property_type").prefetch_related("media","amenities","attribute_values__definition")
@@ -39,6 +42,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
                     except ValueError:
                         continue
         return qs
+
+    @action(detail=True, methods=["get"])
+    def unavailable(self, request, slug=None):
+        """Nights already taken by paid bookings; the public calendar closes them."""
+        return Response(booked_nights(self.get_object().id))
 
     def perform_create(self, serializer):
         serializer.save(created_by_admin=self.request.user)

@@ -78,6 +78,8 @@ export default function PropertyPage() {
 function Stay({ p }: { p: Property }) {
   const [range, setRange] = useState<Range>({ start: null, end: null });
   const [holidays, setHolidays] = useState(new Set<string>());
+  const [booked, setBooked] = useState<string[]>([]);
+  useEffect(() => { api<string[]>(`/properties/${p.slug}/unavailable/`).then(setBooked).catch(() => undefined); }, [p.slug]);
   useEffect(() => { api<string[]>("/holidays/").then((v) => setHolidays(new Set(v))).catch(() => undefined); }, []);
   const base = p.base_price_per_night || 0;
   const q = range.start && range.end ? quote(range.start, range.end, base, p.weekend_price_per_night, holidays) : null;
@@ -87,7 +89,7 @@ function Stay({ p }: { p: Property }) {
     {p.weekend_price_per_night && row("آخر هفته و تعطیلات", toman(p.weekend_price_per_night))}
     {p.extra_guest_price ? row("هر نفر اضافه (هر شب)", toman(p.extra_guest_price)) : null}
     {row("حداقل اقامت", `${faNum(p.minimum_nights || 1)} شب`)}
-    <DateRangePicker value={range} onChange={setRange} minNights={p.minimum_nights || 1} months={1} />
+    <DateRangePicker value={range} onChange={setRange} unavailable={booked} minNights={p.minimum_nights || 1} months={1} />
     {q && q.nights > 0 && <div className="space-y-2 rounded-2xl bg-surface-alt p-4">
       {q.normal > 0 && row(`${faNum(q.normal)} شب عادی`, toman(q.normal * base))}
       {q.peak > 0 && row(`${faNum(q.peak)} شب آخر هفته/تعطیل`, toman(q.peak * (p.weekend_price_per_night || 0)))}

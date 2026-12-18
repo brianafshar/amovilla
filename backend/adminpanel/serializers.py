@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import serializers
 
+from bookings.availability import overlapping
 from bookings.models import Booking, ViewingRequest
 from catalog.models import Amenity, PropertyAttributeDefinition, PropertyType
 from config.media import validate_video
@@ -496,7 +497,7 @@ BOOKING_TRANSITIONS = {
 
 
 class AdminBookingSerializer(serializers.ModelSerializer):
-    guest_mobile = serializers.CharField(source="guest.mobile", read_only=True)
+    guest_mobile = serializers.SerializerMethodField()
     guest_name = serializers.SerializerMethodField()
     property_title = serializers.SerializerMethodField()
     property_slug = serializers.SerializerMethodField()
@@ -514,8 +515,11 @@ class AdminBookingSerializer(serializers.ModelSerializer):
             cache[obj.listing_id] = Property.objects.filter(pk=obj.listing_id).only("title", "slug").first()
         return cache[obj.listing_id]
 
+    def get_guest_mobile(self, obj):
+        return obj.guest_phone or (obj.guest.mobile if obj.guest else "")
+
     def get_guest_name(self, obj):
-        return f"{obj.guest.first_name} {obj.guest.last_name}".strip()
+        return obj.guest_name or (f"{obj.guest.first_name} {obj.guest.last_name}".strip() if obj.guest else "")
 
     def get_property_title(self, obj):
         p = self._prop(obj)
@@ -531,6 +535,8 @@ class AdminBookingSerializer(serializers.ModelSerializer):
     def validate_status(self, value):
         if value != self.instance.status and value not in BOOKING_TRANSITIONS.get(self.instance.status, set()):
             raise serializers.ValidationError("این تغییر وضعیت برای رزرو مجاز نیست.")
+        if value == Booking.Status.CONFIRMED and overlapping(self.instance.listing_id, self.instance.check_in, self.instance.check_out, [Booking.Status.CONFIRMED], self.instance.pk).exists():
+            raise serializers.ValidationError("این تاریخ‌ها قبلاً با یک رزرو پرداخت‌شده پر شده است.")
         return value
 
 
@@ -539,12 +545,22 @@ class AdminViewingRequestSerializer(serializers.ModelSerializer):
     property_slug = serializers.CharField(source="property.slug", read_only=True)
     property_section = serializers.CharField(source="property.section_type", read_only=True)
     customer_mobile = serializers.CharField(source="customer.mobile", read_only=True, default="")
+    booking_id = serializers.SerializerMethodField()
+    booking_status = serializers.SerializerMethodField()
 
     class Meta:
         model = ViewingRequest
         fields = ["id", "property", "property_title", "property_slug", "property_section", "customer_mobile", "first_name", "last_name",
-                  "phone", "check_in", "check_out", "guests_count", "estimated_total", "status", "admin_note", "scheduled_at", "completed_at", "customer_interest_status", "created_at", "updated_at"]
-        read_only_fields = ["id", "property", "first_name", "last_name", "phone", "check_in", "check_out", "guests_count", "estimated_total", "completed_at", "customer_interest_status", "created_at", "updated_at"]
+                  "phone", "check_in", "check_out", "guests_count", "estimated_total", "booking_id", "booking_status", "status", "admin_note", "scheduled_at", "completed_at", "customer_interest_status", "created_at", "updated_at"]
+        read_only_fields = ["id", "property", "first_name", "last_name", "phone", "check_in", "check_out", "guests_count", "estimated_total", "booking_id", "booking_status", "completed_at", "customer_interest_status", "created_at", "updated_at"]
+
+    def get_booking_id(self, obj):
+        b = getattr(obj, "booking", None)
+        return str(b.id) if b else None
+
+    def get_booking_status(self, obj):
+        b = getattr(obj, "booking", None)
+        return b.status if b else None
 
     def validate(self, attrs):
         status = attrs.get("status", self.instance.status)

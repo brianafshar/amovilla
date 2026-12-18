@@ -6,11 +6,15 @@ from django.db.models import Q
 class Booking(models.Model):
     class Status(models.TextChoices):
         PENDING_PAYMENT = "pending_payment", "در انتظار پرداخت"
-        CONFIRMED = "confirmed", "تأییدشده"
+        CONFIRMED = "confirmed", "پرداخت‌شده"
         CANCELLED = "cancelled", "لغوشده"
         EXPIRED = "expired", "منقضی‌شده"
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    guest = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="bookings")
+    guest = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="bookings")
+    # Bookings made by the admin from a reservation request have no account: keep the contact details here.
+    guest_name = models.CharField(max_length=200, blank=True)
+    guest_phone = models.CharField(max_length=20, blank=True)
+    viewing_request = models.OneToOneField("ViewingRequest", null=True, blank=True, on_delete=models.SET_NULL, related_name="booking")
     listing_id = models.UUIDField(db_index=True)
     check_in = models.DateField()
     check_out = models.DateField()
