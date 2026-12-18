@@ -18,12 +18,12 @@ type Form = {
   province: string; city: string; area: string; address_public: string; latitude: string; longitude: string; public_location_precision: string;
   status: string; is_featured: boolean; amenities: number[]; attrs: Record<number, string | boolean>;
   owner_name_private: string; owner_phone_private: string; show_owner_phone: boolean;
-  base_price_per_night: string; extra_guest_price: string; minimum_nights: string; deposit_amount: string; monthly_rent_amount: string; sale_price: string;
+  base_price_per_night: string; weekend_price_per_night: string; extra_guest_price: string; minimum_nights: string; deposit_amount: string; monthly_rent_amount: string; sale_price: string;
 };
 const blank: Form = {
   section_type: "short_stay", title: "", slug: "", property_type: "", description: "", province: "", city: "", area: "", address_public: "", latitude: "", longitude: "", public_location_precision: "approximate",
   status: "draft", is_featured: false, amenities: [], attrs: {}, owner_name_private: "", owner_phone_private: "", show_owner_phone: false,
-  base_price_per_night: "", extra_guest_price: "", minimum_nights: "1", deposit_amount: "", monthly_rent_amount: "", sale_price: "",
+  base_price_per_night: "", weekend_price_per_night: "", extra_guest_price: "", minimum_nights: "1", deposit_amount: "", monthly_rent_amount: "", sale_price: "",
 };
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/,/g, "")));
@@ -56,7 +56,7 @@ export default function PropertyEdit() {
     setF({ ...blank, section_type: p.section_type, title: p.title, slug: p.slug, property_type: str(p.property_type), description: p.description, province: str(p.province), city: str(p.city), area: str(p.area),
       address_public: p.address_public, latitude: str(p.latitude), longitude: str(p.longitude), public_location_precision: p.public_location_precision, status: p.status, is_featured: p.is_featured,
       amenities: p.amenities, attrs, owner_name_private: p.owner_name_private, owner_phone_private: p.owner_phone_private, show_owner_phone: p.show_owner_phone,
-      base_price_per_night: str(p.base_price_per_night), extra_guest_price: str(p.extra_guest_price), minimum_nights: str(p.minimum_nights), deposit_amount: str(p.deposit_amount), monthly_rent_amount: str(p.monthly_rent_amount), sale_price: str(p.sale_price) });
+      base_price_per_night: str(p.base_price_per_night), weekend_price_per_night: str(p.weekend_price_per_night), extra_guest_price: str(p.extra_guest_price), minimum_nights: str(p.minimum_nights), deposit_amount: str(p.deposit_amount), monthly_rent_amount: str(p.monthly_rent_amount), sale_price: str(p.sale_price) });
     setMeta({ slug: p.slug, published_at: p.published_at, media_count: p.media_count });
   });
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function PropertyEdit() {
       province: f.province || null, city: f.city || null, area: f.area || null, address_public: f.address_public,
       latitude: f.latitude.trim() || null, longitude: f.longitude.trim() || null, public_location_precision: f.public_location_precision,
       status: f.status, is_featured: f.is_featured, amenities: f.amenities, owner_name_private: f.owner_name_private, owner_phone_private: f.owner_phone_private, show_owner_phone: f.show_owner_phone,
-      base_price_per_night: num(f.base_price_per_night), extra_guest_price: num(f.extra_guest_price), minimum_nights: num(f.minimum_nights), deposit_amount: num(f.deposit_amount), monthly_rent_amount: num(f.monthly_rent_amount), sale_price: num(f.sale_price),
+      base_price_per_night: num(f.base_price_per_night), weekend_price_per_night: num(f.weekend_price_per_night), extra_guest_price: num(f.extra_guest_price), minimum_nights: num(f.minimum_nights), deposit_amount: num(f.deposit_amount), monthly_rent_amount: num(f.monthly_rent_amount), sale_price: num(f.sale_price),
       attributes: attrs.filter((a) => f.attrs[a.id] !== undefined && f.attrs[a.id] !== "").map((a) => ({ definition: a.id, value: f.attrs[a.id] })),
     };
     try {
@@ -202,7 +202,7 @@ export default function PropertyEdit() {
 
         <Card title="قیمت و شرایط">
           <div className="grid gap-4 md:grid-cols-3">
-            {sec === "short_stay" && <>{price("base_price_per_night", "قیمت پایه هر شب (تومان) *")}{price("extra_guest_price", "هزینه نفر اضافه (تومان)")}
+            {sec === "short_stay" && <>{price("base_price_per_night", "قیمت پایه هر شب (تومان) *")}{price("weekend_price_per_night", "قیمت آخر هفته و تعطیلات (اختیاری)", f.weekend_price_per_night ? undefined : "چهارشنبه، پنجشنبه، جمعه و تعطیلات. خالی = همان قیمت پایه")}{price("extra_guest_price", "هزینه نفر اضافه (تومان)")}
               <Field label="حداقل شب اقامت *" error={e("minimum_nights")}><input inputMode="numeric" dir="ltr" className={`${inputCls} text-left`} value={f.minimum_nights} onChange={(ev) => set("minimum_nights", ev.target.value.replace(/\D/g, ""))} /></Field></>}
             {sec === "rent" && <>{price("deposit_amount", "مبلغ ودیعه / رهن (تومان)")}{price("monthly_rent_amount", "اجاره ماهانه (تومان) *")}</>}
             {sec === "sale" && price("sale_price", "قیمت کل (تومان) *")}

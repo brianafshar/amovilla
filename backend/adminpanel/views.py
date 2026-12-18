@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from bookings.models import Booking, ViewingRequest
 from catalog.models import Amenity, PropertyAttributeDefinition, PropertyType
-from content.models import AuditLog, HomeSection, HomeSlide
+from content.models import AuditLog, Holiday, HomeSection, HomeSlide
 from locations.models import Area, City, Province
 from properties.models import Property, PropertyMedia
 
@@ -125,6 +125,12 @@ class AmenityAdminViewSet(AdminViewSet):
     queryset = Amenity.objects.all()
     serializer_class = S.AdminAmenitySerializer
     search_fields = ["name", "slug", "group"]
+
+
+class HolidayAdminViewSet(AdminViewSet):
+    queryset = Holiday.objects.all()
+    serializer_class = S.AdminHolidaySerializer
+    search_fields = ["date", "title"]
 
 
 class AttributeDefinitionAdminViewSet(AdminViewSet):

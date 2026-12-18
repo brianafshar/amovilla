@@ -11,7 +11,7 @@ from rest_framework import serializers
 from bookings.models import Booking, ViewingRequest
 from catalog.models import Amenity, PropertyAttributeDefinition, PropertyType
 from config.media import validate_video
-from content.models import AuditLog, HomeSection, HomeSlide
+from content.models import AuditLog, Holiday, HomeSection, HomeSlide
 from locations.models import Area, City, Province
 from properties.models import Property, PropertyAttributeValue, PropertyMedia
 from properties.serializers import PropertySerializer
@@ -275,7 +275,7 @@ class AdminPropertySerializer(PropertySerializer):
             "province", "province_name", "city", "city_name", "area", "address_public", "latitude", "longitude",
             "public_location_precision", "status", "is_featured", "amenities", "attributes", "attribute_values",
             "owner_name_private", "owner_phone_private", "show_owner_phone",
-            "base_price_per_night", "extra_guest_price", "minimum_nights", "deposit_amount", "monthly_rent_amount",
+            "base_price_per_night", "weekend_price_per_night", "extra_guest_price", "minimum_nights", "deposit_amount", "monthly_rent_amount",
             "sale_price", "media", "cover_url", "media_count", "created_at", "updated_at", "published_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "published_at"]
@@ -563,3 +563,25 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = ["id", "actor_mobile", "action", "entity_type", "entity_id", "entity_label", "summary", "created_at"]
+
+
+# ---------- holidays ----------
+class AdminHolidaySerializer(serializers.ModelSerializer):
+    date = serializers.CharField(max_length=20)
+
+    class Meta:
+        model = Holiday
+        fields = ["id", "date", "title"]
+
+    def validate_date(self, value):
+        parts = value.strip().replace("-", "/").split("/")
+        try:
+            year, month, day = (int(p) for p in parts)  # int() also reads Persian digits
+        except ValueError:
+            raise serializers.ValidationError("تاریخ را مثل 1405/10/13 وارد کنید.")
+        if not (1400 <= year <= 1500 and 1 <= month <= 12 and 1 <= day <= (31 if month <= 6 else 30)):
+            raise serializers.ValidationError("تاریخ معتبر نیست.")
+        date = f"{year}/{month:02d}/{day:02d}"
+        if Holiday.objects.filter(date=date).exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise serializers.ValidationError("این تاریخ قبلاً ثبت شده است.")
+        return date

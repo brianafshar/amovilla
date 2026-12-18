@@ -40,6 +40,7 @@ class Property(models.Model):
     amenities = models.ManyToManyField(Amenity, blank=True, related_name="properties")
     # Section-specific financial fields; only the relevant group is populated.
     base_price_per_night = models.PositiveBigIntegerField(null=True, blank=True)
+    weekend_price_per_night = models.PositiveBigIntegerField(null=True, blank=True)  # empty = base price
     extra_guest_price = models.PositiveBigIntegerField(null=True, blank=True)
     minimum_nights = models.PositiveSmallIntegerField(null=True, blank=True)
     deposit_amount = models.PositiveBigIntegerField(null=True, blank=True)

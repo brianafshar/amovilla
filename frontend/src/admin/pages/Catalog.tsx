@@ -12,10 +12,13 @@ const SECTIONS_FIELD = { name: "applicable_sections", label: "بخش‌های م
 const DATA_TYPES = [{ value: "text", label: "متن" }, { value: "number", label: "عدد" }, { value: "boolean", label: "بله/خیر" }, { value: "choice", label: "انتخابی" }];
 
 export default function Catalog() {
-  const [tab, setTab] = useState<"types" | "amenities" | "attributes">("types");
+  const [tab, setTab] = useState<"types" | "amenities" | "attributes" | "holidays">("types");
   return <>
     <PageHeader title="انواع ملک، امکانات و ویژگی‌ها" subtitle="هر چیزی که در فرم ملک و فیلترهای سایت دیده می‌شود از اینجا ساخته می‌شود." />
-    <Tabs value={tab} onChange={setTab} items={[{ key: "types", label: "نوع ملک" }, { key: "amenities", label: "امکانات" }, { key: "attributes", label: "ویژگی‌های تکمیلی" }]} />
+    <Tabs value={tab} onChange={setTab} items={[{ key: "types", label: "نوع ملک" }, { key: "amenities", label: "امکانات" }, { key: "attributes", label: "ویژگی‌های تکمیلی" }, { key: "holidays", label: "تعطیلات" }]} />
+    {tab === "holidays" && <CrudPage<{ id: number; date: string; title: string }> embedded search={false} paginated={false} title="تعطیلات" subtitle="برای قیمت آخر هفته. تعطیلات ثابت شمسی خودکار حساب می‌شوند؛ تعطیلات قمری و اعلامی را اینجا اضافه کنید." endpoint="/holidays/" itemName="تعطیلی" newLabel="تعطیلی جدید" emptyText="تعطیلی اضافه‌ای ثبت نشده است."
+      defaults={{ date: "", title: "" }} columns={[{ header: "تاریخ", cell: (r) => <span dir="ltr">{r.date}</span> }, { header: "مناسبت", cell: (r) => r.title || "—" }]}
+      fields={[{ name: "date", label: "تاریخ شمسی", type: "text", required: true, dir: "ltr", half: true, placeholder: "1405/10/13" }, { name: "title", label: "مناسبت", type: "text", half: true }]} />}
     {tab === "types" && <CrudPage<Typ> embedded title="نوع ملک" endpoint="/property-types/" itemName="نوع ملک" newLabel="نوع جدید" emptyText="هنوز نوع ملکی تعریف نشده است."
       defaults={{ name: "", slug: "", applicable_sections: [], is_active: true, sort_order: 0 }}
       columns={[{ header: "نام", cell: (r) => <b className="font-semibold">{r.name}</b> }, { header: "بخش‌ها", cell: (r) => sections(r.applicable_sections) }, { header: "وضعیت", cell: (r) => active(r.is_active) }]}

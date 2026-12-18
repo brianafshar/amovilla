@@ -24,7 +24,8 @@ class PropertyAttributeValueSerializer(serializers.ModelSerializer):
 
 class PropertySerializer(serializers.ModelSerializer):
     media = PropertyMediaSerializer(many=True, read_only=True)
-    attribute_values = PropertyAttributeValueSerializer(many=True, read_only=True)
+    attribute_values = serializers.SerializerMethodField()
+    contact_phone = serializers.SerializerMethodField()
     city_name = serializers.CharField(source="city.name", read_only=True)
     province_name = serializers.CharField(source="province.name", read_only=True)
     property_type_name = serializers.CharField(source="property_type.name", read_only=True)
@@ -36,10 +37,17 @@ class PropertySerializer(serializers.ModelSerializer):
             "id","slug","title","section_type","property_type","property_type_name","description",
             "province_name","city","city_name","province","area","address_public","latitude","longitude",
             "public_location_precision","status","is_featured","amenity_names","media","attribute_values",
-            "base_price_per_night","extra_guest_price","minimum_nights","deposit_amount",
+            "contact_phone","base_price_per_night","weekend_price_per_night","extra_guest_price","minimum_nights","deposit_amount",
             "monthly_rent_amount","sale_price","created_at","published_at"
         ]
         read_only_fields = ["id","created_at","published_at","status","is_featured"]
+
+    def get_attribute_values(self, obj):
+        public = [v for v in obj.attribute_values.all() if v.definition.is_public]
+        return PropertyAttributeValueSerializer(public, many=True).data
+
+    def get_contact_phone(self, obj):
+        return obj.owner_phone_private if obj.show_owner_phone else ""
 
     def validate(self, attrs):
         instance = self.instance
@@ -61,6 +69,8 @@ class PropertySerializer(serializers.ModelSerializer):
             "sale":["sale_price"],
         }
         relevant = set(financial.get(section,[]))
+        if section != "short_stay":
+            attrs["weekend_price_per_night"] = None
         for field in ["base_price_per_night","deposit_amount","monthly_rent_amount","sale_price"]:
             if field not in relevant:
                 attrs[field] = None

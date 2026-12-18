@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import HomePage from "./pages/HomePage";
+import PropertyPage from "./pages/PropertyPage";
 import AccountPage from "./pages/AccountPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { SectionLandingPage, SearchResultsPage } from "./pages/CatalogPages";
@@ -19,6 +20,7 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return <Routes>
     <Route path="/" element={<HomePage />} />
+    <Route path="/property/:slug" element={<PropertyPage />} />
     <Route path="/account" element={<AccountPage />} />
     <Route path="/short-stay/" element={<SectionLandingPage section="short_stay" />} />
     <Route path="/rent/" element={<SectionLandingPage section="rent" />} />

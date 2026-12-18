@@ -67,3 +67,12 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.actor_mobile} {self.action} {self.entity_type}#{self.entity_id}"
+
+
+class Holiday(models.Model):
+    """Extra holidays (lunar calendar etc.). Fixed solar holidays are built into the site."""
+    date = models.CharField(max_length=10, unique=True)  # Jalali, YYYY/MM/DD
+    title = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["date"]

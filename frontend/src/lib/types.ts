@@ -6,7 +6,7 @@ export type Property = {
   id: string; slug: string; title: string; section_type: Section; property_type_name: string;
   description: string; city: string; city_name: string; province_name: string; media: Media[];
   attribute_values: { id: number; key: string; label: string; value: unknown }[]; amenity_names: string[];
-  base_price_per_night: number | null; monthly_rent_amount: number | null; deposit_amount: number | null; sale_price: number | null;
+  base_price_per_night: number | null; weekend_price_per_night?: number | null; extra_guest_price?: number | null; minimum_nights?: number | null; contact_phone?: string; address_public?: string; monthly_rent_amount: number | null; deposit_amount: number | null; sale_price: number | null;
   published_at?: string | null; is_featured?: boolean;
 };
 export type City = { id: number; name: string; slug: string; cover_image_url?: string | null; description?: string; show_on_home?: boolean };
