@@ -10,6 +10,8 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
+from unittest import mock
+
 from django.core.cache import cache
 from bookings.models import Booking, ViewingRequest
 from catalog.models import PropertyAttributeDefinition, PropertyType
@@ -125,9 +127,21 @@ class AdminPanelTests(TestCase):
         post = lambda url: self.client.post("/api/v1/admin/properties/", self.prop_payload(google_maps_url=url), format="json")
         self.assertEqual(post("https://evil.example/maps").status_code, 400)
         self.assertEqual(post("https://notgoogle.com/maps").status_code, 400)
-        r = post("https://maps.app.goo.gl/abc123")
+        with mock.patch("adminpanel.serializers.coords_from_maps_url", return_value=(35.7, 51.4)):
+            r = post("https://maps.app.goo.gl/abc123")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["google_maps_url"], "https://maps.app.goo.gl/abc123")
+        self.assertEqual((r.json()["latitude"], r.json()["longitude"]), ("35.700000", "51.400000"))  # filled from the link
+        r = self.client.post("/api/v1/admin/properties/", self.prop_payload(google_maps_url="https://maps.app.goo.gl/x", latitude="30.5", longitude="50.5"), format="json")
+        self.assertEqual(r.json()["latitude"], "30.500000")  # typed coordinates win
+
+    def test_parse_coords_from_google_links(self):
+        from properties.maps import coords_from_maps_url, parse_coords
+        self.assertEqual(parse_coords("https://www.google.com/maps/place/X/@35.7219,51.3347,17z/data=!3m1"), (35.7219, 51.3347))
+        self.assertEqual(parse_coords("https://www.google.com/maps/place/X/data=!4m6!3d35.72!4d51.33"), (35.72, 51.33))
+        self.assertEqual(parse_coords("https://maps.google.com/?q=35.72,51.33"), (35.72, 51.33))
+        self.assertIsNone(parse_coords("https://maps.app.goo.gl/abc123"))
+        self.assertIsNone(coords_from_maps_url("https://evil.example/@35.7,51.3"))  # only Google hosts are trusted
 
     def test_cannot_publish_without_image_then_publish_sets_date_and_shows_publicly(self):
         prop = self.make_property()

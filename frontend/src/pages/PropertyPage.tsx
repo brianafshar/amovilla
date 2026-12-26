@@ -7,6 +7,7 @@ import { faNum, toman } from "../lib/format";
 import { quote } from "../lib/pricing";
 import { Page } from "../components/Layout";
 import DateRangePicker, { type Range } from "../components/DateRangePicker";
+import MapPreview from "../components/MapPreview";
 import PropertyCard from "../components/PropertyCard";
 import { Carousel } from "../components/motion";
 import NotFoundPage from "./NotFoundPage";
@@ -72,6 +73,8 @@ export default function PropertyPage() {
           {p.contact_phone && <a href={`tel:${p.contact_phone}`} dir="ltr" className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full border border-line text-sm font-semibold"><Phone size={15} />{p.contact_phone}</a>}
         </aside>
       </div>
+
+      {(p.google_maps_url || (p.latitude != null && p.longitude != null)) && <section className={box}><h2 className="mb-4 font-semibold">موقعیت روی نقشه</h2><MapPreview title={p.title} latitude={p.latitude} longitude={p.longitude} mapsUrl={p.google_maps_url} /></section>}
 
       {similar.length > 0 && <section className={box}><h2 className="mb-5 font-semibold">{sectionOf(p.section_type).title} در {p.city_name}</h2><Carousel label="ملک‌های مشابه">{similar.map((x) => <PropertyCard key={x.id} property={x} />)}</Carousel></section>}
     </main>

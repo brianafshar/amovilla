@@ -9,6 +9,7 @@ from django.utils.text import slugify
 from rest_framework import serializers
 
 from bookings.availability import overlapping
+from properties.maps import coords_from_maps_url
 from bookings.models import Booking, ViewingRequest
 from catalog.models import Amenity, PropertyAttributeDefinition, PropertyType
 from config.media import validate_video
@@ -307,6 +308,12 @@ class AdminPropertySerializer(PropertySerializer):
         return value
 
     def validate(self, attrs):
+        url = attrs.get("google_maps_url")
+        had_coords = attrs.get("latitude") is not None or (self.instance is not None and self.instance.latitude is not None)
+        if url and not had_coords and (self.instance is None or url != self.instance.google_maps_url):
+            found = coords_from_maps_url(url)  # fills the map preview when the admin only pasted the link
+            if found:
+                attrs["latitude"], attrs["longitude"] = round(found[0], 6), round(found[1], 6)
         attrs = super().validate(attrs)  # financial / location / type rules shared with the public serializer
         inst = self.instance
         section = attrs.get("section_type", getattr(inst, "section_type", None))
