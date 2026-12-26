@@ -108,6 +108,19 @@ class AdminPanelTests(TestCase):
         r = self.client.post("/api/v1/admin/properties/", self.prop_payload(city=other.id), format="json")
         self.assertEqual(r.status_code, 400)  # city outside province
 
+    def test_inactive_property_is_hidden_publicly_even_from_admin(self):
+        t = PropertyType.objects.create(name="ویلا", slug="vh", applicable_sections=[])
+        mk = lambda slug, st: Property.objects.create(created_by_admin=self.admin, province=self.province, city=self.city, property_type=t, title=slug, slug=slug, section_type="short_stay", base_price_per_night=5, status=st)
+        mk("on-1", "active"); mk("off-1", "inactive"); mk("draft-x", "draft")
+        for client in (self.client, APIClient()):  # self.client is logged in as staff
+            slugs = [x["slug"] for x in client.get("/api/v1/properties/").json()]
+            self.assertEqual(slugs, ["on-1"])
+            self.assertEqual(client.get("/api/v1/properties/off-1/").status_code, 404)
+            self.assertEqual(client.get("/api/v1/properties/off-1/unavailable/").status_code, 404)
+            self.assertEqual(client.get("/api/v1/properties/on-1/").status_code, 200)
+        # the admin panel still lists everything
+        self.assertEqual(self.client.get("/api/v1/admin/properties/?search=off-1").json()["count"], 1)
+
     def test_google_maps_link_must_be_google(self):
         post = lambda url: self.client.post("/api/v1/admin/properties/", self.prop_payload(google_maps_url=url), format="json")
         self.assertEqual(post("https://evil.example/maps").status_code, 400)

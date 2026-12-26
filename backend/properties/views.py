@@ -20,7 +20,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Property.objects.select_related("province","city","area","property_type").prefetch_related("media","amenities","attribute_values__definition")
         user = self.request.user
-        if not user.is_authenticated or not user.is_staff:
+        # The public site shows active properties only, even to a logged-in admin; the admin panel has its own API.
+        public = self.action in ("list", "retrieve", "unavailable")
+        if public or not user.is_authenticated or not user.is_staff:
             qs = qs.filter(status=Property.Status.ACTIVE)
         params = self.request.query_params
         if params.get("section"):
