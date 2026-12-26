@@ -15,13 +15,13 @@ type Attr = { id: number; key: string; label: string; data_type: "text" | "numbe
 
 type Form = {
   section_type: string; title: string; slug: string; property_type: string; description: string;
-  province: string; city: string; area: string; address_public: string; latitude: string; longitude: string; public_location_precision: string;
+  province: string; city: string; area: string; address_public: string; google_maps_url: string; latitude: string; longitude: string; public_location_precision: string;
   status: string; is_featured: boolean; amenities: number[]; attrs: Record<number, string | boolean>;
   owner_name_private: string; owner_phone_private: string; show_owner_phone: boolean;
   base_price_per_night: string; weekend_price_per_night: string; extra_guest_price: string; minimum_nights: string; deposit_amount: string; monthly_rent_amount: string; sale_price: string;
 };
 const blank: Form = {
-  section_type: "short_stay", title: "", slug: "", property_type: "", description: "", province: "", city: "", area: "", address_public: "", latitude: "", longitude: "", public_location_precision: "approximate",
+  section_type: "short_stay", title: "", slug: "", property_type: "", description: "", province: "", city: "", area: "", address_public: "", google_maps_url: "", latitude: "", longitude: "", public_location_precision: "approximate",
   status: "draft", is_featured: false, amenities: [], attrs: {}, owner_name_private: "", owner_phone_private: "", show_owner_phone: false,
   base_price_per_night: "", weekend_price_per_night: "", extra_guest_price: "", minimum_nights: "1", deposit_amount: "", monthly_rent_amount: "", sale_price: "",
 };
@@ -54,7 +54,7 @@ export default function PropertyEdit() {
     const attrs: Record<number, string | boolean> = {};
     (p.attribute_values as { definition: number; value: unknown }[]).forEach((v) => { attrs[v.definition] = typeof v.value === "boolean" ? v.value : str(v.value); });
     setF({ ...blank, section_type: p.section_type, title: p.title, slug: p.slug, property_type: str(p.property_type), description: p.description, province: str(p.province), city: str(p.city), area: str(p.area),
-      address_public: p.address_public, latitude: str(p.latitude), longitude: str(p.longitude), public_location_precision: p.public_location_precision, status: p.status, is_featured: p.is_featured,
+      address_public: p.address_public, google_maps_url: p.google_maps_url || "", latitude: str(p.latitude), longitude: str(p.longitude), public_location_precision: p.public_location_precision, status: p.status, is_featured: p.is_featured,
       amenities: p.amenities, attrs, owner_name_private: p.owner_name_private, owner_phone_private: p.owner_phone_private, show_owner_phone: p.show_owner_phone,
       base_price_per_night: str(p.base_price_per_night), weekend_price_per_night: str(p.weekend_price_per_night), extra_guest_price: str(p.extra_guest_price), minimum_nights: str(p.minimum_nights), deposit_amount: str(p.deposit_amount), monthly_rent_amount: str(p.monthly_rent_amount), sale_price: str(p.sale_price) });
     setMeta({ slug: p.slug, published_at: p.published_at, media_count: p.media_count });
@@ -98,7 +98,7 @@ export default function PropertyEdit() {
     setSaving(true); setErrors({}); setBanner("");
     const body: Record<string, unknown> = {
       section_type: f.section_type, title: f.title, slug: f.slug, property_type: f.property_type || null, description: f.description,
-      province: f.province || null, city: f.city || null, area: f.area || null, address_public: f.address_public,
+      province: f.province || null, city: f.city || null, area: f.area || null, address_public: f.address_public, google_maps_url: f.google_maps_url.trim(),
       latitude: f.latitude.trim() || null, longitude: f.longitude.trim() || null, public_location_precision: f.public_location_precision,
       status: f.status, is_featured: f.is_featured, amenities: f.amenities, owner_name_private: f.owner_name_private, owner_phone_private: f.owner_phone_private, show_owner_phone: f.show_owner_phone,
       base_price_per_night: num(f.base_price_per_night), weekend_price_per_night: num(f.weekend_price_per_night), extra_guest_price: num(f.extra_guest_price), minimum_nights: num(f.minimum_nights), deposit_amount: num(f.deposit_amount), monthly_rent_amount: num(f.monthly_rent_amount), sale_price: num(f.sale_price),
@@ -171,6 +171,7 @@ export default function PropertyEdit() {
             <Field group label="شهر *" error={e("city")}><SearchSelect label="شهر" value={f.city} onChange={(v) => setF((x) => ({ ...x, city: v, area: "" }))} disabled={!f.province} options={cities.map((c) => ({ value: c.id, label: c.name }))} /></Field>
             <Field label="منطقه / محله" error={e("area")}><select className={inputCls} value={f.area} onChange={(ev) => set("area", ev.target.value)} disabled={!f.city}><option value="">— ندارد —</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
             <Field label="نشانی عمومی" error={e("address_public")} className="md:col-span-3" help="نشانی دقیق مالک را اینجا ننویسید؛ این متن در سایت نمایش داده می‌شود."><input className={inputCls} value={f.address_public} onChange={(ev) => set("address_public", ev.target.value)} /></Field>
+            <Field label="لینک لوکیشن در گوگل مپ" error={e("google_maps_url")} className="md:col-span-3" help="در گوگل مپ مکان ملک را باز کنید ← Share ← Copy link و اینجا بچسبانید. در صفحهٔ آگهی دکمهٔ «مشاهده روی نقشه» می‌شود. اگر موقعیت دقیق است، فقط وقتی بگذارید که مایل به نمایش عمومی آن هستید."><input dir="ltr" inputMode="url" className={`${inputCls} text-left`} value={f.google_maps_url} onChange={(ev) => set("google_maps_url", ev.target.value)} placeholder="https://maps.app.goo.gl/..." /></Field>
             <Field label="عرض جغرافیایی" error={e("latitude")}><input dir="ltr" inputMode="decimal" className={`${inputCls} text-left`} value={f.latitude} onChange={(ev) => set("latitude", ev.target.value)} placeholder="36.9021" /></Field>
             <Field label="طول جغرافیایی" error={e("longitude")}><input dir="ltr" inputMode="decimal" className={`${inputCls} text-left`} value={f.longitude} onChange={(ev) => set("longitude", ev.target.value)} placeholder="50.6812" /></Field>
             <Field label="دقت نمایش موقعیت" error={e("public_location_precision")}><select className={inputCls} value={f.public_location_precision} onChange={(ev) => set("public_location_precision", ev.target.value)}><option value="approximate">تقریبی (پیشنهادی)</option><option value="exact">دقیق</option></select></Field>

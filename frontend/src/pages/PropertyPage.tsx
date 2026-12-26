@@ -48,7 +48,10 @@ export default function PropertyPage() {
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div><h1 className="text-[1.5rem] font-semibold leading-[1.6] md:text-[2rem]">{p.title}</h1>
             <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted"><MapPin size={14} />{p.province_name}، {p.city_name}{p.address_public && ` · ${p.address_public}`} · {p.property_type_name}</p></div>
-          <button onClick={share} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-[13px]"><Share2 size={15} />{copied ? "لینک کپی شد" : "اشتراک‌گذاری"}</button>
+          <div className="flex flex-wrap gap-2">
+            {p.google_maps_url && <a href={p.google_maps_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-[13px] font-semibold"><MapPin size={15} />مشاهده روی نقشه</a>}
+            <button onClick={share} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-[13px]"><Share2 size={15} />{copied ? "لینک کپی شد" : "اشتراک‌گذاری"}</button>
+          </div>
         </div>
         {gallery.length > 0 && <>
           <img src={gallery[photo]?.media_url} alt={gallery[photo]?.alt_text || p.title} className="aspect-[4/3] w-full rounded-lg2 bg-surface-alt object-cover md:aspect-[21/9]" />

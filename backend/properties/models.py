@@ -28,6 +28,7 @@ class Property(models.Model):
     city = models.ForeignKey(City, on_delete=models.PROTECT, related_name="properties")
     area = models.ForeignKey(Area, on_delete=models.PROTECT, null=True, blank=True, related_name="properties")
     address_public = models.CharField(max_length=300, blank=True)
+    google_maps_url = models.URLField(max_length=500, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     public_location_precision = models.CharField(max_length=20, default="approximate")

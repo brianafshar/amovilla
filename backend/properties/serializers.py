@@ -35,7 +35,7 @@ class PropertySerializer(serializers.ModelSerializer):
         model = Property
         fields = [
             "id","slug","title","section_type","property_type","property_type_name","description",
-            "province_name","city","city_name","province","area","address_public","latitude","longitude",
+            "province_name","city","city_name","province","area","address_public","google_maps_url","latitude","longitude",
             "public_location_precision","status","is_featured","amenity_names","media","attribute_values",
             "contact_phone","base_price_per_night","weekend_price_per_night","extra_guest_price","minimum_nights","deposit_amount",
             "monthly_rent_amount","sale_price","created_at","published_at"

@@ -108,6 +108,14 @@ class AdminPanelTests(TestCase):
         r = self.client.post("/api/v1/admin/properties/", self.prop_payload(city=other.id), format="json")
         self.assertEqual(r.status_code, 400)  # city outside province
 
+    def test_google_maps_link_must_be_google(self):
+        post = lambda url: self.client.post("/api/v1/admin/properties/", self.prop_payload(google_maps_url=url), format="json")
+        self.assertEqual(post("https://evil.example/maps").status_code, 400)
+        self.assertEqual(post("https://notgoogle.com/maps").status_code, 400)
+        r = post("https://maps.app.goo.gl/abc123")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["google_maps_url"], "https://maps.app.goo.gl/abc123")
+
     def test_cannot_publish_without_image_then_publish_sets_date_and_shows_publicly(self):
         prop = self.make_property()
         pid = prop["id"]

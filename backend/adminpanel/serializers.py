@@ -273,7 +273,7 @@ class AdminPropertySerializer(PropertySerializer):
     class Meta(PropertySerializer.Meta):
         fields = [
             "id", "slug", "title", "section_type", "property_type", "property_type_name", "description",
-            "province", "province_name", "city", "city_name", "area", "address_public", "latitude", "longitude",
+            "province", "province_name", "city", "city_name", "area", "address_public", "google_maps_url", "latitude", "longitude",
             "public_location_precision", "status", "is_featured", "amenities", "attributes", "attribute_values",
             "owner_name_private", "owner_phone_private", "show_owner_phone",
             "base_price_per_night", "weekend_price_per_night", "extra_guest_price", "minimum_nights", "deposit_amount", "monthly_rent_amount",
@@ -299,6 +299,13 @@ class AdminPropertySerializer(PropertySerializer):
                 for v in obj.attribute_values.all()]
 
     # -- validation --
+    def validate_google_maps_url(self, value):
+        from urllib.parse import urlparse
+        host = (urlparse(value).hostname or "").lower()
+        if value and not (host == "google.com" or host.endswith(".google.com") or host in ("maps.app.goo.gl", "goo.gl")):
+            raise serializers.ValidationError("لینک باید از گوگل مپ باشد (مثلاً https://maps.app.goo.gl/...).")
+        return value
+
     def validate(self, attrs):
         attrs = super().validate(attrs)  # financial / location / type rules shared with the public serializer
         inst = self.instance
